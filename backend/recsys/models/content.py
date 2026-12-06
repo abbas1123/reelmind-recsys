@@ -1,4 +1,4 @@
-"""Content-based filtering from item text (title, year, genres, community tags).
+"""Content-based filtering from item text (title, disciplines, concepts, description).
 
 Both variants build an item-item content similarity S and score a user as a weighted sum
 of the similarities to the items in their history. Because S covers the whole catalog,
@@ -15,7 +15,8 @@ from recsys.models.base import ItemSide, Recommender, keep_top_k_per_column, l2_
 
 
 def history_weights(history: sparse.csr_matrix, weighting: str) -> sparse.csr_matrix:
-    """binary: every rated item counts 1. centered: rating - 3, so 1-2 stars push similar items down."""
+    """binary: every history item counts 1 (implicit feedback).
+    centered: rating - 3 for explicit 1-5 ratings, so low ratings push similar items down."""
     W = history.copy().astype(np.float32).tocsr()
     if weighting == "binary":
         W.data[:] = 1.0
@@ -54,8 +55,9 @@ class ContentTFIDF(_ContentSimilarity):
     name = "content_tfidf"
 
     def _item_vectors(self, items: ItemSide) -> sparse.csr_matrix:
-        self.vectorizer = TfidfVectorizer(min_df=2, ngram_range=(1, 2), sublinear_tf=True, stop_words="english",
-                                          token_pattern=r"(?u)\b[\w'-]{2,}\b")
+        # Character n-grams work for Chinese (no spaces between words) as well as for English.
+        self.vectorizer = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 3), min_df=2, sublinear_tf=True,
+                                          max_features=200_000)
         F = self.vectorizer.fit_transform(items.texts)
         self.item_matrix = F.astype(np.float32).tocsr()  # kept for keyword search in the inference engine
         return self.item_matrix

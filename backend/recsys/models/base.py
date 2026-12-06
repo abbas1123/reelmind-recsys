@@ -28,7 +28,7 @@ class ItemSide:
     """Item-side information available to content-aware models."""
 
     texts: list[str]
-    genre_matrix: sparse.csr_matrix
+    category_matrix: sparse.csr_matrix
     embeddings: np.ndarray | None = None  # (n_items, dim), L2-normalised
     extra: dict[str, Any] = field(default_factory=dict)
 

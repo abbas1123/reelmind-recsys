@@ -1,86 +1,120 @@
-# Dataset və preprocessing
+# Datasetlər
 
-Bütün rəqəmlər `recsys preprocess` tərəfindən real datadan hesablanıb (`artifacts/reports/eda.json`, `data/processed/manifest.json`, `data/processed/validation_report.json`).
+Bütün rəqəmlər `recsys` əmrlərinin yazdığı hesabatlardan götürülüb:
+`artifacts/reports/dataset_report.json` (kataloq), `eda.json` (davranış datası), `oulad_analytics.json` (OULAD).
+Yenidən qurduqda dəyərlər eyni olmalıdır (seed 42, sabit filtrlər); API mənbələri (MIT OCW, Open Library, OpenAlex)
+zamanla dəyişə bildiyi üçün onların say və məzmunu yükləmə tarixindən asılıdır (`_fetch_manifest.json`-da qeyd olunur).
 
-## Mənbələr
+Heç bir kurs, kitab, reytinq, təsvir və ya tarix uydurulmur. Mənbədə olmayan sahə boş qalır və hesabatda "missing" kimi sayılır.
 
-| Fayl | Mənbə | Ölçü | MD5 | İstifadə |
-|---|---|---|---|---|
-| `ml-1m.zip` | https://files.grouplens.org/datasets/movielens/ml-1m.zip | ~6 MB | `c4d9eecfca2ab87c1945afe126590906` | reytinqlər, filmlər, istifadəçilər |
-| `ml-32m.zip` | https://files.grouplens.org/datasets/movielens/ml-32m.zip | ~239 MB | `d472be332d4daa821edc399621853b57` | yalnız `links.csv`, `tags.csv`, `movies.csv` (metadata zənginləşdirməsi) |
+## Ümumi baxış
 
-- MD5 GroupLens-in `.md5` faylı ilə yoxlanır. Fayllar bir dəfə yüklənir, `data/raw/` qovluğunda qalır.
-- GroupLens lisenziyası datanın yenidən paylaşılmasına icazə vermir, ona görə `data/` git-ə düşmür (`.gitignore`).
-- **Mock/uydurma data yoxdur.** Unit testlərdəki kiçik cədvəllər yalnız testlərin içində yaradılır və `data/`-ya yazılmır.
+| Mənbə | Rol | Resurs | Lisenziya |
+|---|---|---|---|
+| MOOCCubeX (THU-KEG, XuetangX) | Əsas davranış datası + onlayn kurs kataloqu + prerequisite qrafı | 3 781 kurs | Akademik tədqiqat üçün; Yu et al., CIKM 2021-ə istinad |
+| MIT OpenCourseWare (MIT Learn API) | Akademik kurslar | 2 587 kurs | CC BY-NC-SA 4.0 |
+| Open Library | Kitablar | 1 894 əsər | CC0 1.0 (metadata) |
+| OpenAlex | Elmi məqalələr | 3 896 məqalə | CC0 1.0 (metadata); tam mətn öz lisenziyası ilə |
+| O*NET 31.0 (USDOL/ETA) | Peşələr, bacarıqlar, texnologiyalar | 1 016 peşə · 68 bacarıq/bilik · 1 234 texnologiya | CC BY 4.0 |
+| OULAD (Open University) | Yalnız learning analytics | 32 593 qeydiyyat (7 modul) | CC BY 4.0 |
+| Universitet seçmə fənn kataloqu | Rəsmi seçmə fənlər | 0 — **awaiting official data** | İnstitusional |
 
-## Niyə ML-1M (100K yox)?
+Kataloq cəmi: **14 476 resurs**, eyni `resource_id` ilə təkrar: 0.
 
-Maşında 32 GB RAM var; ML-1M (1 000 209 reytinq) bütün modellər üçün rahat sığır (ən böyük sıx matris: 3883×3883 item-item). Daha çox istifadəçi və daha uzun zaman aralığı temporal split-i mənalı edir.
+## MOOCCubeX — davranış datası
 
-## Əsas statistika
+Mənbə: `https://lfs.aminer.cn/misc/moocdata/data/mooccube2/`. İstifadə olunan fayllar və ölçüləri
+`data/raw/mooccubex/_fetch_manifest.json`-da (cəmi ~1.03 GB). `user-video.json`, `user-problem.json` (20+ GB) və
+`paper.json` (6.9 GB) istifadə olunmur.
 
-| Göstərici | Dəyər |
+**Feedback modeli.** `user.json`-da hər tələbə üçün `course_order` + `enroll_time` var. Bir qeydiyyat = binar implicit
+müsbət siqnal (1). Bu, maraq göstərir, bəyənmə və ya bitirmə **deyil**; heç bir yerdə "liked" kimi təqdim olunmur.
+Vaxtlar platformanın yerli vaxtıdır (UTC+8) və UTC-yə çevrilir.
+
+**Məxfilik.** `user.json`-da ad, cins, doğum ili və məktəb var. Kod yalnız `id`, `course_order`, `enroll_time` oxuyur.
+
+**Filtr addımları** (`eda.json → adapter_info.filtering_steps`):
+
+| Addım | Say |
 |---|---|
-| İstifadəçi | 6 040 (hər biri ≥ 20 reytinq) |
-| Kataloq | 3 883 film; 3 706 reytinqli, **177 reytinqsiz** (real cold item) |
-| Reytinq | 1 000 209 (1–5, tam ulduz) |
-| Sparsity | 95.74% |
-| Orta reytinq | 3.58 (std 1.12); reytinqlərin 57.5%-i ≥ 4 |
-| İstifadəçi başına | min 20 / median 96 / max 2 314 |
-| Film başına | min 1 / median 123.5 / max 3 428 |
-| Populyarlıq Gini | 0.650 |
-| Zaman | 2000-04-25 — 2003-02-28; reytinqlərin 90.5%-i 2000-ci ildə |
+| Xam qeydiyyat | 11 807 090 (3 330 294 tələbə) |
+| Kurs kataloqda var | 11 523 119 |
+| Hər (tələbə, kurs) üçün ilk qeydiyyat | 11 523 119 |
+| Vaxt pəncərəsi 2015-01-01 … 2021-01-01 | 11 523 119 |
+| İterativ k-core (tələbə ≥ 3 kurs, kurs ≥ 10 tələbə) | 8 496 686 (680 075 tələbə) |
+| Seeded-hash nümunə (100 000 tələbə, seed 42) + yenidən k-core | 1 246 590 |
+| **Yekun** | **99 785 tələbə · 2 492 kursda qeydiyyat · 1 246 590 qeydiyyat** |
 
-## Validasiya (record-level)
+Vaxt aralığı: 2019-08-16 … 2020-12-07. Nümunə tələbə id-sinin SHA-256 hash-i ilə seçilir: eyni seed həmişə eyni tələbələri verir.
 
-Hər qayda ayrıca sayılır; heç bir sətir səssizcə dəyişdirilmir.
+**Split.** Qlobal temporal: train 997 272 · val 124 659 · test 124 659 qeydiyyat. Robustluq üçün ikinci (per-user
+temporal) split. Leakage yoxlamaları `data/processed/manifest.json`-da (`temporal_order_ok`).
 
-| Qayda | Silinən |
-|---|---|
-| boş dəyər | 0 |
-| tam olmayan reytinq | 0 |
-| 1–5 xaricində reytinq | 0 |
-| zaman 1995–2004 xaricində | 0 |
-| naməlum film / istifadəçi | 0 / 0 |
-| təkrarlanan (user, item) — sonuncu saxlanır | 0 |
+**Kurs kataloqu.** 3 781 kurs, hamısı Çin dilində. 547 kursda insan tərəfindən verilmiş fənn sahəsi var, 344 kursda
+sahə bağlı konseptlərin id şəkilçisindən çıxarılıb (`extra.field_source`); qalanlarında sahə yoxdur → departament
+"Other". Ona görə departament sərt filtr yox, yumşaq bonusdur. Kursların URL-i yoxdur. 1 289 kursun alt-nümunədə
+qeydiyyatı olmadığı üçün populyarlığı boşdur.
 
-ML-1M təmiz datasetdir, ona görə heç nə silinmir. Validasiya kodu yenə də işləyir və unit testlərlə yoxlanılır (`tests/unit/test_data.py` — hər qayda üçün süni pis sətirlər).
+**Prerequisite qrafı.** `prerequisites/cs.json` və `math.json` fayllarındakı insan etiketli konsept cütlərindən
+(`ground_truth == 1`) 1 163 kurs → kurs kənarı (1 486 konsept cütündən, ≥ 3 dəstək).
 
-Film səviyyəsində: boş başlıq/ID təkrarı yoxdur. 1 333 filmin tag-i yoxdur (bayraq kimi qeyd olunur, silinmir).
+## MIT OpenCourseWare
 
-## Feature engineering
+MIT Learn API (`api.learn.mit.edu/api/v1/courses/?platform=ocw`), 2 587 kurs. Başlıq, təsvir, mövzular, MIT
+departamenti, səviyyə (undergraduate/graduate), müəlliflər, il, URL. API-də syllabus mətni, oxu siyahısı və
+strukturlaşdırılmış prerequisite yoxdur; prerequisite yalnız təsvirdə açıq yazılıbsa (1 kurs) götürülür.
+**OCW kursları heç vaxt tələbənin universitetinin seçmə fənni kimi təqdim olunmur** — UI-da "External learning material" qeydi var.
 
-- **Başlıq:** il çıxarılır (`Toy Story (1995)` → 1995), sonda olan artikl önə keçir (`Matrix, The` → `The Matrix`, `Postman, The (Postino, Il)` → `The Postman (Il Postino)`).
-- **Janrlar:** 18 janr, multi-hot matris (diversity metrikası və onboarding üçün).
-- **Tag-lər (ML-32M):** film başına fərqli istifadəçilərin sayı ≥ 2 olan tag-lər, ən çox 25. 
-- **ID uyğunluğu ML-1M ↔ ML-32M:** eyni `movieId` + tolerant başlıq yoxlaması (alternativ başlıqlar, alt-başlıq, ±1 il) → 3 756 film; ID uyğun gəlmədikdə unikal başlıq+il → 10 film; **117 film uyğunlaşmadı** (onlara tag verilmir). Nəticədə 2 550 filmin tag-i var.
-- **Mətn sənədi** (content modelləri üçün): `"Toy Story. 1995. Genres: Animation, Children's, Comedy. Tags: pixar, animation, ..."`.
-- **Populyarlıq statistikası** yalnız o anda train sayılan hissədən hesablanır (leakage yoxdur).
-- **Sparse matrislər:** `data/processed/matrices/{train,train_val,all}.npz` (CSR, float32).
+## Open Library
 
-## Split
+37 mövzu (proqramlaşdırma, AI, verilənlər bazası, statistika, iqtisadiyyat, menecment, mühəndislik və s.) üzrə
+`search.json`, nəşr sayına görə ilk 80 əsər; bədii ədəbiyyat filtrlənir (340 atılıb). 1 894 əsər, 541-də
+`/works/{key}.json`-dan təsvir var (qalanlarında təsvir boşdur, uydurulmur). Populyarlıq = nəşr sayı (köhnə klassikləri üstün tutur).
+Open Library-nin öz oxucu reytinqləri (varsa) `extra`-da mənbə dəyəri kimi saxlanılır; sıralamada istifadə olunmur.
 
-### Əsas: qlobal temporal (80 / 10 / 10)
+## OpenAlex
 
-Bir zaman kəsiyi bütün istifadəçilər üçün. Eyni saniyəli reytinqlər həmişə eyni hissəyə düşür.
+20 alt sahə (AI, Computer Vision, Information Systems, Software, Statistics, Management, Marketing, Finance,
+Economics, Applied Mathematics, Electrical və Mechanical Engineering və s.), hər biri üçün iki dilim: bütün
+dövrlərin və 2019-dan sonrakı ən çox sitat edilən 100 məqalə (`type: article|review`, abstract olan). Təkrarlar
+silindikdən sonra 3 896 məqalə. Abstract OpenAlex-in inverted index-indən bərpa olunur. Açar tələb olunmur.
 
-| Hissə | Reytinq | İstifadəçi | Warm | Cold | Yeni film | Tarix |
-|---|---|---|---|---|---|---|
-| train | 800 164 | 5 400 | — | — | — | 2000-04-25 — 2000-12-02 |
-| val | 100 024 | 1 134 | 523 | 611 | 16 | 2000-12-02 — 2000-12-29 |
-| test | 100 021 | 1 209 | 1 180 | 29 | 28 | 2000-12-29 — 2003-02-28 |
+## O*NET 31.0
 
-"Warm" = modelin öyrəndiyi hissədə tarixçəsi var (val üçün train; test üçün train+val). Leakage yoxlaması avtomatikdir: `max(train.ts) < min(val.ts)`, `max(val.ts) < min(test.ts)`, heç bir (user, item) iki hissədə yoxdur; pozulduqda pipeline dayanır.
+Mətn buraxılışı (`db_31_0_text.zip`). 1 016 peşə (təsvir, əsas tapşırıqlar, job zone, alternativ adlar),
+68 element (35 bacarıq + 33 bilik sahəsi), 1 234 texnologiya (≥ 3 peşədə və ya Hot Technology).
+Tələblər cədvəli: 93 636 sətir (peşə × bacarıq/bilik/texnologiya, importance 1–5, level, hot, in-demand).
+ABŞ əmək bazarını təsvir edir.
 
-### İkinci: istifadəçi daxili temporal (robustness)
+## OULAD
 
-Hər istifadəçinin son 10%-i test, ondan əvvəlki 10%-i val (800 309 / 99 950 / 99 950). Hər istifadəçi qiymətləndirilir, amma başqa istifadəçilərin gələcək reytinqləri train-ə düşür. Nəticələr ayrıca göstərilir və model seçimində istifadə olunmur.
+UCI güzgüsü (rəsmi `analyse.kmi.open.ac.uk` cavab vermədi; eyni fayllar). 7 modul, 4 təqdimat (2013B–2014J),
+32 593 qeydiyyat; kəsim tarixindən əvvəl çıxanlar (5 040) atılır → 27 553 tələbə, 44.2% Fail/Withdrawn.
+Yalnız erkən risk analitikası üçün istifadə olunur (`docs/EVALUATION.md`). **OULAD tələbələri MOOCCubeX tələbələri və
+ya tətbiq istifadəçiləri ilə heç vaxt birləşdirilmir.**
 
-## Məhdudiyyətlər
+## Universitet seçmə fənn kataloqu
 
-- 2000–2003 dövrü; müasir kataloq və zövqlər yoxdur.
-- Reytinqlər explicit-dir; top-N modellər onları "qarşılıqlı əlaqə" kimi qəbul edir.
-- MovieLens-də poster və film təsviri yoxdur. Posterlər ayrıca, opsional addımla (`recsys download-posters`) İngilis Wikipedia-dan yüklənir (IMDb id → Wikidata P345 → səhifə şəkli) və `artifacts/posters/manifest.json`-da mənbə səhifəsi ilə qeyd olunur. Onlar müəllif hüququ ilə qorunur, yalnız lokal dərs məqsədli istifadə olunur və paylaşılmır. Modellər posterlərdən istifadə etmir.
-- Tag-lər fərqli populyasiyadan və sonrakı illərdən gəlir; bəziləri populyarlıq siqnalı daşıyır (məs. `imdb top 250`).
-- Demoqrafik sahələr (`users.dat`) yalnız saxlanır, modellərdə istifadə olunmur.
-- Test dövründə cəmi 29 tam yeni istifadəçi var — test cold-start nəticələri səs-küylüdür; validation-da 611 cold istifadəçi var.
+Daxil deyil. Şablon (`recsys catalog-template` və ya UI) yalnız 20 sütun başlığıdır:
+`university_id, faculty, department, degree_program, course_code, course_title, description, credits, semester,
+academic_year, prerequisites, learning_outcomes, skill_tags, subject_categories, language, difficulty_level,
+instructor, availability_status, syllabus_path, source_reference`. İdxal: `recsys import-catalog FILE` və ya UI
+"University catalogue" səhifəsi; validasiya hesabatı sətir nömrələri ilə xətaları göstərir. İdxala qədər dashboard
+"Awaiting official data" yazır.
+
+## Provenance
+
+Hər resursda: `source`, `source_id`, `source_url`, `license`, `data_version`, `imported_at`, `transformations`.
+Resurs səhifəsində "Provenance and licence" blokunda göstərilir.
+
+## Departament taksonomiyası
+
+13 departament: Information Technology, Computer Science, Software Engineering, Information Systems, Data Science,
+Business Administration, Economics, Engineering, Mathematics, Natural Sciences, Medicine & Health, Humanities & Social
+Sciences, Other. Hər mənbənin öz sahələri (Çin MoE fənləri, MIT departamentləri, OpenAlex sahələri, O*NET SOC
+qrupları) `recsys/data/sources/taxonomy.py`-də açıq qaydalarla xəritələnir; yeni departament metadata ilə əlavə oluna bilər.
+
+## Texnologiya aşkarlama
+
+44 açıq açar söz qaydası (`catalog.py → TECH_PATTERNS`) O*NET texnologiya adlarına (Python, SQL, MATLAB, Excel …)
+uyğunlaşdırır; həm ingilis, həm Çin mətnində işləyir. 749 resurs ən azı bir texnologiya ilə işarələnib. Çoxmənalı sözlər (spark, swift, excel, react) üçün kontekst tələb olunur: məsələn, "spark-ignition" və ya "excel at" texnologiya sayılmır.

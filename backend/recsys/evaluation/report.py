@@ -9,20 +9,21 @@ from typing import Any
 import numpy as np
 
 LIMITATIONS = [
-    "MovieLens 1M 2000–2003-cü illərin datasıdır; müasir zövqləri və kataloqu əks etdirmir.",
-    "Reytinqlər explicit-dir (1–5 ulduz). Top-N modellərdə hər reytinq 'qarşılıqlı əlaqə' kimi götürülür; "
-    "bu, real implicit feedback (baxış, klik) ilə eyni deyil.",
-    "Relevant = test reytinqi ≥ 4. İstifadəçinin görmədiyi, amma bəyənəcəyi filmlər 'səhv' sayılır, "
+    "MOOCCubeX XuetangX platformasının (Çin, 2015–2020) datasıdır; kurslar Çin dilindədir. Nəticələr başqa "
+    "universitet və ölkəyə birbaşa köçürülmür.",
+    "Siqnal implicit-dir: qeydiyyat = maraq. Qeydiyyat kursun bəyənildiyini və ya bitirildiyini sübut etmir; "
+    "video/tapşırıq qeydləri (24 GB) bu versiyada istifadə edilmir.",
+    "Relevant = test dövründəki hər qeydiyyat. Tələbənin yazılmadığı, amma faydalı olacaq kurslar 'səhv' sayılır, "
     "ona görə mütləq metrik dəyərləri aşağı qiymətləndirilir (offline qiymətləndirmənin ümumi problemi).",
-    "Qlobal temporal split realistikdir, amma validation dövründə istifadəçilərin yarıdan çoxu yenidir "
-    "(test dövründə isə yeni istifadəçi azdır); warm test dəsti aktiv, uzunmüddətli istifadəçilərə doğru meyllidir.",
-    "Tag-lər və IMDb/TMDB id-ləri ML-32M-dən gəlir (2005–2023, fərqli istifadəçi populyasiyası). "
-    "Bu, sonradan yaranmış item metadatasıdır; bəzi tag-lər (məs. 'imdb top 250') populyarlıq siqnalı daşıyır.",
+    "Alt-dəst: k-core filtri və seeded-hash nümunəsi (EDA hesabatı). Çox az kursa yazılan tələbələr çıxarılıb; "
+    "bu, aktiv tələbələrə doğru meyl yaradır.",
     "Hybrid çəkiləri və komponentləri validation-da seçildiyi üçün hybrid-in validation nəticəsi optimistdir; "
     "qərəzsiz müqayisə test sütunlarıdır.",
-    "Per-user temporal (ikinci) protokolda digər istifadəçilərin gələcək reytinqləri train-ə düşür; "
+    "Per-user temporal (ikinci) protokolda digər tələbələrin gələcək qeydiyyatları train-ə düşür; "
     "nəticələr yalnız robustness üçün göstərilir, model seçimində istifadə olunmur.",
-    "Demoqrafik sahələr (yaş, cins, peşə) modellərdə istifadə edilmir.",
+    "Demoqrafik sahələr (ad, cins, doğum ili, məktəb) oxunmur və istifadə edilmir.",
+    "Kitab, məqalə, karyera və texnologiya tövsiyələri üçün açıq ground-truth yoxdur; onların profil çəkiləri "
+    "sənədləşdirilmiş heuristic-dir (docs/EVALUATION.md). Burada yalnız MOOCCubeX kursları ölçülür.",
     "Offline metriklər onlayn keyfiyyətin (A/B test) əvəzi deyil.",
 ]
 
@@ -63,7 +64,7 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         f"{report['total_seconds'] / 60:.1f} dəq" + (" · **QUICK MODE (tam grid deyil)**" if report["quick_mode"]
                                                      else ""),
         "",
-        "Bütün rəqəmlər `recsys train` tərəfindən real MovieLens 1M datası üzərində ölçülüb.",
+        "Bütün rəqəmlər `recsys train` tərəfindən real MOOCCubeX (tələbə → kurs) datası üzərində ölçülüb.",
         "",
         "## Seçilmiş model",
         "",
@@ -74,8 +75,8 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         f"- Əsas split: **{report['dataset']['split_strategy']}** (80/10/10, zaman kəsiyi ilə). "
         "Modellər `train`-də öyrədilir, hiperparametrlər `val`-da seçilir, ən yaxşı konfiqurasiya `train+val` "
         "üzərində yenidən öyrədilib `test`-də **bir dəfə** qiymətləndirilir.",
-        f"- Relevant: held-out reytinq ≥ {report['protocol']['relevance_threshold']}. "
-        "İstifadəçinin artıq gördüyü filmlər namizədlərdən çıxarılır.",
+        f"- Relevant: hər held-out qeydiyyat (implicit, dəyər ≥ {report['protocol']['relevance_threshold']}). "
+        "Tələbənin artıq yazıldığı kurslar namizədlərdən çıxarılır.",
         f"- Əsas metrik: `{metric}`; 95% CI istifadəçilər üzrə bootstrap ilə "
         f"({report['protocol']['bootstrap_samples']} nümunə).",
         "- Task ölçüləri (istifadəçi sayı): "
@@ -110,7 +111,7 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         "",
         "## Cold-start (test dövründə yeni istifadəçilər)",
         "",
-        "`nX` = istifadəçinin ilk X real reytinqi tarixçə kimi verilir, qalanı proqnozlaşdırılır. "
+        "`nX` = yeni tələbənin ilk X real qeydiyyatı tarixçə kimi verilir, qalanı proqnozlaşdırılır. "
         "`n0` yalnız populyarlıq / onboarding ilə xidmət oluna bilər.",
         "",
         "| Model | " + " | ".join(f"{c} {metric}" for c in cold_names) + " |",
@@ -125,7 +126,7 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         n_rel = next((models[n]["test"].get("new_item_relevant") for n in order if "test" in models[n]), 0)
         lines += [
             "",
-            f"### Yeni filmlər (train-də reytinqi olmayan, test-də relevant: {n_rel})",
+            f"### Yeni kurslar (train-də qeydiyyatı olmayan, test-də relevant: {n_rel})",
             "",
             f"| Model | new-item Recall@{kmax} |",
             "|---|---|",
@@ -177,7 +178,7 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
         bp = hyb["best_params"]
         lines += [
             f"Komponentlər: CF = `{bp['cf']}`, content = `{bp['cb']}`, popularity. "
-            f"Warm həddi: ≥ {bp['warm_min_history']} reytinq.",
+            f"Warm həddi: ≥ {bp['warm_min_history']} qeydiyyat.",
             "",
             "| Bucket | w_cf | w_cb | w_pop |",
             "|---|---|---|---|",

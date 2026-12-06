@@ -43,7 +43,7 @@ def summarize(data: ProcessedData) -> dict[str, Any]:
     per_user = df.groupby("user_id").size()
     per_item = df.groupby("item_id").size()
     rated_items = per_item.index.nunique()
-    genres = pd.Series([g for gs in data.items["genres"] for g in gs]).value_counts()
+    categories = pd.Series([g for gs in data.items["categories"] for g in gs]).value_counts()
     ts = pd.to_datetime(df["ts"], unit="s", utc=True)
 
     def split_stats(col: str) -> dict[str, Any]:
@@ -65,7 +65,7 @@ def summarize(data: ProcessedData) -> dict[str, Any]:
                 entry["warm_users"] = len(users & train_users)
                 entry["cold_users"] = len(users - train_users)
                 entry["new_items"] = len(set(part["item_id"]) - train_items)
-                entry["relevant_interactions"] = int((part["rating"] >= 4).sum())
+                entry["relevant_interactions"] = len(part)
             out[name] = entry
         return out
 
@@ -77,20 +77,17 @@ def summarize(data: ProcessedData) -> dict[str, Any]:
         "n_interactions": len(df),
         "density": len(df) / (data.n_users * data.n_items),
         "sparsity": 1 - len(df) / (data.n_users * data.n_items),
-        "rating_mean": float(df["rating"].mean()),
-        "rating_std": float(df["rating"].std()),
-        "rating_distribution": {str(int(k)): int(v) for k, v in df["rating"].value_counts().sort_index().items()},
-        "positive_share": float((df["rating"] >= 4).mean()),
-        "ratings_per_user": {"min": int(per_user.min()), "median": float(per_user.median()),
+        "feedback": "binary implicit (enrolment)",
+        "interactions_per_user": {"min": int(per_user.min()), "median": float(per_user.median()),
                              "mean": float(per_user.mean()), "max": int(per_user.max())},
-        "ratings_per_item": {"min": int(per_item.min()), "median": float(per_item.median()),
+        "interactions_per_item": {"min": int(per_item.min()), "median": float(per_item.median()),
                              "mean": float(per_item.mean()), "max": int(per_item.max())},
         "item_popularity_gini": gini(np.concatenate([per_item.to_numpy(), np.zeros(data.n_items - rated_items)])),
         "top_1pct_items_share": float(per_item.sort_values(ascending=False).head(max(1, rated_items // 100)).sum()
                                       / len(df)),
-        "genre_counts": {k: int(v) for k, v in genres.items()},
+        "category_counts": {k: int(v) for k, v in categories.items()},
         "time_range": {"min": str(ts.min().date()), "max": str(ts.max().date())},
-        "ratings_by_year": {str(k): int(v) for k, v in ts.dt.year.value_counts().sort_index().items()},
+        "interactions_by_year": {str(k): int(v) for k, v in ts.dt.year.value_counts().sort_index().items()},
         "items_with_tags": int(data.items["tags"].map(len).gt(0).sum()),
         "split_primary": split_stats("split"),
         "split_secondary": split_stats("split_user"),
@@ -124,35 +121,27 @@ def make_charts(data: ProcessedData, out_dir: Path) -> list[str]:
     files = []
 
     fig, ax = plt.subplots(figsize=(6, 3.4))
-    dist = df["rating"].value_counts().sort_index()
-    ax.bar(dist.index.astype(int).astype(str), dist.to_numpy(), color=SERIES_1, width=0.6)
-    for x, v in zip(dist.index.astype(int).astype(str), dist.to_numpy(), strict=True):
-        ax.text(x, v, f"{v / len(df):.0%}", ha="center", va="bottom", fontsize=8, color=INK_2)
-    _style(ax, "Rating distribution", "Rating (stars)", "Ratings")
-    files.append(_save(fig, out_dir / "rating_distribution.png"))
-
-    fig, ax = plt.subplots(figsize=(6, 3.4))
     per_user = df.groupby("user_id").size()
     bins = np.logspace(np.log10(per_user.min()), np.log10(per_user.max()), 40)
     ax.hist(per_user, bins=bins, color=SERIES_1, edgecolor=SURFACE, linewidth=1)
     ax.set_xscale("log")
-    _style(ax, "Ratings per user (log scale)", "Ratings per user", "Users")
-    files.append(_save(fig, out_dir / "ratings_per_user.png"))
+    _style(ax, "Enrolments per student (log scale)", "Courses per student", "Students")
+    files.append(_save(fig, out_dir / "enrolments_per_user.png"))
 
     fig, ax = plt.subplots(figsize=(6, 3.4))
     per_item = df.groupby("item_id").size().sort_values(ascending=False).to_numpy()
     ax.plot(np.arange(1, len(per_item) + 1), per_item, color=SERIES_1, linewidth=2)
     ax.set_yscale("log")
-    _style(ax, "Item popularity long tail", "Item rank", "Ratings (log)")
+    _style(ax, "Course popularity long tail", "Course rank", "Enrolments (log)")
     files.append(_save(fig, out_dir / "item_long_tail.png"))
 
     fig, ax = plt.subplots(figsize=(6, 4.2))
-    genres = pd.Series([g for gs in data.items["genres"] for g in gs]).value_counts().sort_values()
-    ax.barh(genres.index, genres.to_numpy(), color=SERIES_1, height=0.6)
-    _style(ax, "Movies per genre (catalog)", "Movies", "")
+    categories = pd.Series([g for gs in data.items["categories"] for g in gs]).value_counts().head(20).sort_values()
+    ax.barh(categories.index, categories.to_numpy(), color=SERIES_1, height=0.6)
+    _style(ax, "Courses per discipline (top 20, catalog)", "Courses", "")
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.grid(axis="y", visible=False)
-    files.append(_save(fig, out_dir / "genre_counts.png"))
+    files.append(_save(fig, out_dir / "category_counts.png"))
 
     fig, ax = plt.subplots(figsize=(7, 3.4))
     month = pd.to_datetime(df["ts"], unit="s", utc=True).dt.tz_localize(None).dt.to_period("M")
@@ -163,43 +152,50 @@ def make_charts(data: ProcessedData, out_dir: Path) -> list[str]:
         ax.axvline(cut, color=color, linewidth=2, linestyle="--", label=f"{name} starts {cut.date()}")
     ax.set_yscale("log")
     ax.legend(frameon=False, fontsize=8, labelcolor=INK_2)
-    _style(ax, "Ratings per month and temporal split cuts", "Month", "Ratings (log)")
-    files.append(_save(fig, out_dir / "ratings_over_time.png"))
+    _style(ax, "Enrolments per month and temporal split cuts", "Month", "Enrolments (log)")
+    files.append(_save(fig, out_dir / "enrolments_over_time.png"))
     return files
 
 
-def write_report(summary: dict[str, Any], charts: list[str], validation: dict[str, Any], path: Path) -> None:
+def write_report(summary: dict[str, Any], charts: list[str], validation: dict[str, Any], path: Path,
+                 adapter_info: dict[str, Any] | None = None) -> None:
     s = summary
     p = s["split_primary"]
+    steps = (adapter_info or {}).get("filtering_steps", {})
     lines = [
-        "# EDA hesabatı — MovieLens 1M",
+        "# EDA hesabatı — MOOCCubeX (tələbə → kurs qeydiyyatları)",
         "",
         "Bu fayl `recsys preprocess` tərəfindən avtomatik yaradılır. Bütün rəqəmlər real datadan hesablanıb.",
+        "Siqnal: **binary implicit feedback** — 1 = tələbə kursa yazılıb. Bu, kursu bəyəndiyi və ya bitirdiyi demək deyil.",
+        "",
+        "## Alt-dəstin seçilməsi (reproducible)",
+        "",
+        "| Addım | Sətir / say |",
+        "|---|---|",
+        *[f"| {k} | {v:,} |" if isinstance(v, int) else f"| {k} | {v} |" for k, v in steps.items()],
         "",
         "## Əsas göstəricilər",
         "",
         "| Göstərici | Dəyər |",
         "|---|---|",
-        f"| İstifadəçi | {s['n_users']:,} |",
-        f"| Kataloqdakı film | {s['n_items_catalog']:,} |",
-        f"| Reytinqi olan film | {s['n_items_rated']:,} |",
-        f"| Reytinqsiz film (real cold item) | {s['n_items_unrated']:,} |",
-        f"| Reytinq | {s['n_interactions']:,} |",
+        f"| Tələbə | {s['n_users']:,} |",
+        f"| Kataloqdakı kurs | {s['n_items_catalog']:,} |",
+        f"| Qeydiyyatı olan kurs | {s['n_items_rated']:,} |",
+        f"| Qeydiyyatsız kurs (content cold start) | {s['n_items_unrated']:,} |",
+        f"| Qeydiyyat | {s['n_interactions']:,} |",
         f"| Sparsity | {s['sparsity']:.4%} |",
-        f"| Orta reytinq | {s['rating_mean']:.3f} (std {s['rating_std']:.3f}) |",
-        f"| Reytinq ≥ 4 payı | {s['positive_share']:.1%} |",
-        f"| İstifadəçi başına reytinq (min / median / max) | {s['ratings_per_user']['min']} / "
-        f"{s['ratings_per_user']['median']:.0f} / {s['ratings_per_user']['max']} |",
-        f"| Film başına reytinq (min / median / max) | {s['ratings_per_item']['min']} / "
-        f"{s['ratings_per_item']['median']:.0f} / {s['ratings_per_item']['max']} |",
+        f"| Tələbə başına kurs (min / median / max) | {s['interactions_per_user']['min']} / "
+        f"{s['interactions_per_user']['median']:.0f} / {s['interactions_per_user']['max']} |",
+        f"| Kurs başına tələbə (min / median / max) | {s['interactions_per_item']['min']} / "
+        f"{s['interactions_per_item']['median']:.0f} / {s['interactions_per_item']['max']} |",
         f"| Populyarlıq Gini | {s['item_popularity_gini']:.3f} |",
-        f"| Ən populyar 1% filmin reytinq payı | {s['top_1pct_items_share']:.1%} |",
-        f"| Tag-i olan film (ML-32M) | {s['items_with_tags']:,} |",
-        f"| Zaman aralığı | {s['time_range']['min']} — {s['time_range']['max']} |",
+        f"| Ən populyar 1% kursun qeydiyyat payı | {s['top_1pct_items_share']:.1%} |",
+        f"| Konsepti olan kurs | {s['items_with_tags']:,} |",
+        f"| Zaman aralığı (UTC) | {s['time_range']['min']} — {s['time_range']['max']} |",
         "",
         "## Validasiya",
         "",
-        f"Daxil olan reytinq: {validation['interactions']['input_rows']:,}; "
+        f"Daxil olan qeydiyyat: {validation['interactions']['input_rows']:,}; "
         f"qalan: {validation['interactions']['output_rows']:,}.",
         "",
         "| Qayda | Silinən sətir |",
@@ -208,7 +204,7 @@ def write_report(summary: dict[str, Any], charts: list[str], validation: dict[st
         "",
         "## Split (əsas: qlobal temporal)",
         "",
-        "| Hissə | Reytinq | İstifadəçi | Warm istifadəçi | Cold istifadəçi | Yeni film | Tarix |",
+        "| Hissə | Qeydiyyat | Tələbə | Warm tələbə | Cold tələbə | Yeni kurs | Tarix |",
         "|---|---|---|---|---|---|---|",
     ]
     for name in ("train", "val", "test"):
@@ -219,8 +215,8 @@ def write_report(summary: dict[str, Any], charts: list[str], validation: dict[st
         )
     lines += [
         "",
-        "Qeyd: MovieLens 1M reytinqlərinin böyük hissəsi 2000-ci ilə aiddir. Qlobal zaman kəsiyi "
-        "validation dövründə çoxlu yeni (cold) istifadəçi yaradır (test dövründə azdır). Onlar ayrıca cold-start protokolu ilə qiymətləndirilir.",
+        "Qeyd: qlobal zaman kəsiyi gələcəyi keçmişdən proqnozlaşdırmağı təqlid edir; kəsikdən sonra ilk dəfə "
+        "görünən tələbələr real cold-start istifadəçiləridir və ayrıca protokolla qiymətləndirilir.",
         "",
         "## Qrafiklər",
         "",
@@ -232,8 +228,10 @@ def write_report(summary: dict[str, Any], charts: list[str], validation: dict[st
 
 def run_eda(data: ProcessedData, reports_dir: Path, validation: dict[str, Any]) -> dict[str, Any]:
     summary = summarize(data)
+    summary["adapter_info"] = data.manifest.get("adapter_info", {})
     charts = make_charts(data, reports_dir / "eda")
-    (reports_dir / "eda.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    write_report(summary, charts, validation, reports_dir / "eda.md")
+    summary["charts"] = [Path(c).stem for c in charts]
+    (reports_dir / "eda.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    write_report(summary, charts, validation, reports_dir / "eda.md", summary["adapter_info"])
     log.info("EDA written to %s", reports_dir / "eda.md")
     return summary

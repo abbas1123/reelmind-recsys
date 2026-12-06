@@ -1,7 +1,7 @@
 [project]
 name = "recsys"
 version = "0.1.0"
-description = "Local AI recommendation system (MovieLens) — ML pipeline + FastAPI backend"
+description = "Academic & Career Recommendation System — multi-source data, ML pipeline, FastAPI backend"
 requires-python = ">=3.11,<3.14"
 dependencies = [
     "numpy>=1.26",
@@ -21,6 +21,8 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "sqlalchemy>=2.0",
     "truststore>=0.10.5",
+    "python-multipart>=0.0.9",
+    "openpyxl>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -61,7 +63,7 @@ packages = ["recsys", "app"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "real_data: needs the downloaded MovieLens data and trained artifacts (skipped otherwise)",
+    "real_data: needs the downloaded datasets and trained artifacts (skipped otherwise)",
     "slow: takes more than a few seconds",
 ]
 addopts = "-ra"
@@ -76,4 +78,4 @@ ignore = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 # FastAPI dependency injection idiom: `x: T = Depends(...)` / `Query(...)` in defaults.
-extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.params.Depends", "fastapi.params.Query"]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.params.Depends", "fastapi.params.Query"]

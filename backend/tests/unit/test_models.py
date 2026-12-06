@@ -31,10 +31,10 @@ PERSONALISED = list(TOY_PARAMS)
 def toy_items() -> ItemSide:
     texts = ["space robots laser battle", "space robots galaxy war", "space galaxy laser alien",
              "romance love paris wedding", "romance love wedding letters", "love paris letters romance"]
-    genres = sparse.csr_matrix(np.array([[1, 0]] * 3 + [[0, 1]] * 3, dtype=np.float32))
+    categories = sparse.csr_matrix(np.array([[1, 0]] * 3 + [[0, 1]] * 3, dtype=np.float32))
     emb = np.array([[1, 0, 0.1]] * 3 + [[0, 1, 0.1]] * 3, dtype=np.float32)
     emb += np.random.default_rng(0).normal(0, 0.01, emb.shape).astype(np.float32)
-    return ItemSide(texts=texts, genre_matrix=genres, embeddings=emb)
+    return ItemSide(texts=texts, category_matrix=categories, embeddings=emb)
 
 
 @pytest.mark.parametrize("name", PERSONALISED)

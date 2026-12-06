@@ -26,9 +26,9 @@ def validate_items(items: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]:
     items = _drop(items, items["item_id"].isna(), "missing_item_id", report)
     items = _drop(items, items["item_id"].duplicated(keep="first"), "duplicate_item_id", report)
     items = _drop(items, items["title"].fillna("").str.strip().eq(""), "empty_title", report)
-    # Kept but flagged: still usable through ratings and genres.
+    # Kept but flagged: still usable through ratings and categories.
     report["flags"]["missing_year"] = int(items["year"].isna().sum())
-    report["flags"]["no_genres"] = int(items["genres"].map(len).eq(0).sum())
+    report["flags"]["no_categories"] = int(items["categories"].map(len).eq(0).sum())
     report["flags"]["no_tags"] = int(items["tags"].map(len).eq(0).sum())
     report["output_rows"] = len(items)
     return items.reset_index(drop=True), report

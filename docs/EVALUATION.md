@@ -1,115 +1,222 @@
 # Qiymətləndirmə metodologiyası və nəticələr
 
-Mənbə: `artifacts/reports/model_comparison.json` (maşın oxuyur) və `model_comparison.md` (insan oxuyur). Aşağıdakı rəqəmlər son tam `recsys train` işindən götürülüb (seed 42, CPU, 7.8 dəq). Yenidən işlətdikdə eyni seed ilə eyni nəticələr alınır (`tests/integration/test_real_pipeline.py::test_reported_test_metric_is_reproducible`).
+Bütün rəqəmlər iki hesabatdan götürülüb:
 
-## Protokol
+- `artifacts/reports/model_comparison.json` (və `model_comparison.md`): MOOCCubeX üzərində tövsiyə modelləri;
+- `artifacts/reports/oulad_analytics.json` (və `oulad_analytics.md`): OULAD erkən risk analitikası.
 
-1. **Split:** qlobal temporal 80/10/10 (bax [DATASET.md](DATASET.md)). Leakage avtomatik yoxlanır.
-2. **Tuning:** hər model `train` üzərində öyrədilir, hər grid konfiqurasiyası `val` üzərində qiymətləndirilir. Seçim meyarı: `val ndcg@10` (explicit modellər üçün `val RMSE`).
-3. **Test:** ən yaxşı konfiqurasiya `train+val` üzərində yenidən öyrədilir və `test`-də **bir dəfə** qiymətləndirilir. Test nəticələri heç bir qərarda istifadə olunmur.
-4. **Relevant:** held-out reytinq ≥ 4. İstifadəçinin artıq qiymətləndirdiyi filmlər namizədlərdən çıxarılır.
-5. **Warm task:** train hissəsində tarixçəsi və held-out hissədə ≥1 relevant filmi olan istifadəçilər (val: 492, test: 1 159).
-6. **Cold task:** train-də tarixçəsi olmayan istifadəçilər. İlk *n* ∈ {0, 1, 3, 5} real reytinqi (zaman sırası ilə) tarixçə kimi verilir, qalanı hədəfdir (val: 611, test: 29 istifadəçi).
-7. **Robustness:** istifadəçi daxili temporal split üzrə eyni konfiqurasiyalar (seçimdə istifadə olunmur).
-8. **Serving:** seçilmiş konfiqurasiya bütün data (train+val+test) üzərində öyrədilib saxlanılır.
+Son tam işləmə: seed 42, CPU, `recsys train` 22.4 dəqiqə (quick mode deyil). Eyni seed və eyni data ilə nəticələr
+təkrarlanır (`tests/integration/test_real_pipeline.py`-də popularity və EASE üçün yoxlanır).
 
-Grid-lər iki dəfə genişləndirilib: ən yaxşı validation dəyəri grid kənarına düşəndə. Bu qərarlar yalnız validation-a əsaslanır.
+Nə ölçülə bilir, nə ölçülə bilməz — bu sənədin əsas fikri budur:
 
-## Metriklər
+| Komponent | Ölçülür? | Necə |
+|---|---|---|
+| MOOCCubeX kurs tövsiyəsi (collaborative, content, hybrid) | Bəli | temporal split, offline ranking metrikləri, bootstrap CI |
+| Cold-start (yeni tələbə, 0/1/3 kurs) | Bəli | simulyasiya: test tələbəsinin ilk *n* qeydiyyatı tarixçə kimi verilir |
+| OULAD erkən risk modeli | Bəli | modul təqdimatına görə temporal split, ROC-AUC, ədalət auditi |
+| Kitab, məqalə, OCW, karyera, bacarıq, texnologiya, roadmap | Xeyr (açıq ground-truth yoxdur) | sənədləşdirilmiş heuristic + unit testlər + sanity yoxlamaları |
+
+## 1. MOOCCubeX: protokol
+
+1. **Feedback:** binar implicit. Bir qeydiyyat = 1 (`protocol.feedback = "implicit"`, `relevance_threshold = 1`).
+   Qeydiyyat maraq göstərir; bəyənmə və ya bitirmə deyil.
+2. **Split:** qlobal temporal — train 997 272 · val 124 659 · test 124 659 qeydiyyat
+   ([DATASET.md](DATASET.md)). Leakage avtomatik yoxlanır.
+3. **Tuning:** hər model `train`-də öyrədilir, hər grid konfiqurasiyası `val`-da qiymətləndirilir.
+   Seçim qaydası: warm tələbələrdə ən yüksək `val ndcg@10` (bərabərlikdə kataloq coverage-i).
+4. **Test:** seçilmiş konfiqurasiya `train+val`-da yenidən öyrədilir və `test`-də bir dəfə qiymətləndirilir.
+   Test nəticəsi heç bir qərarda istifadə olunmur.
+5. **Tapşırıqlar** (`protocol.tasks`):
+   - warm: val 21 467, test 22 575 tələbə (train-də tarixçəsi və held-out hissədə qeydiyyatı olan);
+   - cold: train-də tarixçəsi olmayan tələbələr, ilk *n* ∈ {0, 1, 3} qeydiyyat açılır
+     (test: 1 085 / 1 085 / 603, val: 5 606 / 4 931 / 2 674 tələbə);
+   - robustness: per-user temporal split, 99 785 tələbə (seçimdə istifadə olunmur).
+6. **Namizədlər:** tələbənin artıq yazıldığı kurslar çıxarılır.
+7. **CI:** test NDCG@10 üçün 1 000 nümunəli bootstrap 95% etibar intervalı.
+8. **Serving:** seçilmiş model bütün qeydiyyatlarda (1 246 590) yenidən öyrədilib saxlanılır.
+
+## 2. Metriklər
 
 | Metrik | Mənası |
 |---|---|
-| Precision@K | top-K-nın neçə faizi relevantdır |
-| Recall@K | relevant filmlərin neçə faizi top-K-dadır |
-| NDCG@K | yuxarı sıralardakı hit-lər daha çox çəki alır (əsas metrik) |
-| MAP@K | hər hit-dəki precision-ın ortalaması |
-| HitRate@K | ən azı bir hit olan istifadəçilərin payı |
-| MRR@K | ilk hit-in sırasının tərsi |
-| RMSE / MAE | explicit reytinq proqnozunun xətası |
+| Precision@K | top-K-nın neçə faizi test dövründə qeydiyyatdır |
+| Recall@K | test qeydiyyatlarının neçə faizi top-K-dadır |
+| NDCG@K | yuxarı sıralardakı hit-lər daha çox çəki alır (**əsas metrik**, K = 10) |
+| MAP@K, MRR@K | hit-lərin sırasına həssas ortalamalar |
+| HitRate@K | ən azı bir hit olan tələbələrin payı |
 | Coverage@10 | kataloqun neçə faizi kiminsə top-10-unda görünür |
-| ILD@10 | siyahı daxilində janr müxtəlifliyi (Jaccard məsafəsi) |
-| Novelty@10 | tövsiyələrin orta "təəccüb" dərəcəsi, −log₂(populyarlıq payı) |
-| Gini@10 | tövsiyə ekspozisiyasının konsentrasiyası |
+| ILD@10 | siyahı daxilində fənn sahəsi müxtəlifliyi |
+| Novelty@10 | −log₂(populyarlıq payı) ortalaması; yüksək = az tanınan kurslar |
+| Gini@10 | tövsiyələrin kurslar arasında bərabərsizliyi |
 
-Metriklərin vektorlaşdırılmış versiyaları sadə Python reference implementasiyalarına və əllə hesablanmış nümunəyə qarşı test olunur (`tests/unit/test_metrics.py`). NDCG@10 üçün 95% CI istifadəçilər üzrə 1000 bootstrap nümunəsi ilə hesablanır.
+## 3. Modellər və seçilmiş parametrlər
 
-## Modellər və ən yaxşı hiperparametrlər
+| Model | Ailə | Ən yaxşı parametrlər |
+|---|---|---|
+| popularity | baseline | `{"half_life_events": 100000}` |
+| user_knn | collaborative | `{"k": 400}` |
+| item_knn | collaborative | `{"k": 800, "shrink": 100}` |
+| pure_svd | collaborative | `{"factors": 16}` |
+| ials | collaborative | `{"factors": 128, "reg": 50.0, "alpha": 40.0, "iterations": 10}` |
+| ease | collaborative | `{"lambda_": 500}` |
+| content_tfidf | content | `{"k": 100, "weighting": "binary"}` |
+| content_embedding | content | `{"k": 100, "weighting": "binary"}` (multilingual E5-small) |
+| hybrid | hybrid | `{"cf": "ease", "cb": "content_embedding", "warm_min_history": 3}` |
 
-| Model | Ailə | Ən yaxşı parametrlər | Seçim meyarı |
+## 4. Nəticələr (warm tələbələr)
+
+| Model | val NDCG@10 | test NDCG@10 [95% CI] | test Recall@20 | test HR@10 | Coverage@10 | ILD@10 | Novelty@10 |
+|---|---|---|---|---|---|---|---|
+| **hybrid** | 0.0816 | **0.0846** [0.082, 0.087] | 0.1630 | 0.2806 | 0.535 | 0.906 | 5.53 |
+| ease | 0.0793 | 0.0852 [0.083, 0.088] | 0.1661 | 0.2718 | 0.463 | 0.937 | 5.56 |
+| user_knn | 0.0766 | 0.0854 [0.083, 0.088] | 0.1736 | 0.2878 | 0.394 | 0.937 | 5.26 |
+| item_knn | 0.0763 | 0.0808 [0.078, 0.083] | 0.1461 | 0.2518 | 0.462 | 0.925 | 5.64 |
+| ials | 0.0704 | 0.0804 [0.078, 0.083] | 0.1519 | 0.2295 | 0.440 | 0.951 | 6.27 |
+| pure_svd | 0.0462 | 0.0474 [0.046, 0.049] | 0.0996 | 0.2035 | 0.058 | 0.913 | 5.10 |
+| popularity | 0.0429 | 0.0303 [0.029, 0.031] | 0.0575 | 0.1625 | 0.006 | 0.981 | 4.88 |
+| content_embedding | 0.0226 | 0.0222 [0.021, 0.023] | 0.0572 | 0.0742 | 0.931 | 0.842 | 10.99 |
+| content_tfidf | 0.0204 | 0.0205 [0.019, 0.022] | 0.0552 | 0.0718 | 0.877 | 0.803 | 12.33 |
+
+**Şərh.**
+
+- Collaborative modellər (EASE, UserKNN, ItemKNN, iALS) popularity baseline-ı (test NDCG@10 0.0303) təxminən 2.6–2.8
+  dəfə üstələyir. Davranış siqnalı real məlumat daşıyır.
+- Hybrid validation-da birincidir (0.0816) və ona görə seçilib. Testdə EASE (0.0852) və UserKNN (0.0854) bir az
+  yüksəkdir, amma üç modelin 95% CI-ləri üst-üstə düşür: test fərqi statistik olaraq əhəmiyyətli deyil.
+  Hybrid-in validation nəticəsi optimistdir, çünki çəkiləri də validation-da seçilib (bax Məhdudiyyətlər).
+- Hybrid eyni dəqiqlik səviyyəsində kataloqun daha böyük hissəsini əhatə edir (Coverage@10 0.535, EASE 0.463,
+  UserKNN 0.394) və cold-start tələbələrə də cavab verir (bölmə 5). Serving üçün seçimin əsas səbəbi budur.
+- Content modelləri təkbaşına zəifdir (≈ 0.02), amma ən geniş coverage və novelty verir. Hybrid-də onların payı
+  kiçikdir (0.1–0.2), lakin yeni və az populyar kursları üzə çıxarır.
+- PureSVD validation-da 16 faktor seçib və çox dar siyahılar verir (Coverage 0.058).
+
+### Hybrid çəkiləri (validation-da axtarılıb)
+
+Tarixçənin uzunluğuna görə üç qrup: cold = 0 kurs, light = 1–2 kurs, warm = ≥ 3 kurs (`warm_min_history = 3`).
+
+| Qrup | CF (EASE) | Content (E5) | Popularity |
 |---|---|---|---|
-| popularity | baseline | `half_life_events=25000` (trending) | val ndcg@10 |
-| bias_baseline | baseline (explicit) | `reg_item=2, reg_user=10` | val RMSE |
-| user_knn | CF | `k=1600` | val ndcg@10 |
-| item_knn | CF | `k=400, shrink=1000` | val ndcg@10 |
-| pure_svd | CF | `factors=4` | val ndcg@10 |
-| ials | CF | `factors=32, reg=200, alpha=2, iterations=15` | val ndcg@10 |
-| ease | CF | `lambda_=16000` | val ndcg@10 |
-| biased_mf | CF (explicit) | `factors=64, reg=0.1, iterations=12` | val RMSE |
-| content_tfidf | content | `k=25, weighting=centered` | val ndcg@10 |
-| content_embedding | content | `k=400, weighting=centered` | val ndcg@10 |
-| hybrid | hybrid | CF=`ials`, content=`content_tfidf`, çəkilər aşağıda | val ndcg@10 |
+| cold | 0.0 | 0.0 | 1.0 |
+| light | 0.9 | 0.1 | 0.0 |
+| warm | 0.6 | 0.2 | 0.2 |
 
-Qeyd: `item_knn shrink=1000` və `bias_baseline reg_item=2` hələ də grid kənarındadır. Bu iki model seçilməyib; grid-i daha da genişləndirmək onların nəticəsini bir qədər dəyişə bilər.
+## 5. Cold-start (test NDCG@10)
 
-**Müşahidə:** temporal split güclü regulyarizasiyanı mükafatlandırır (EASE λ=16000, iALS reg=200, PureSVD 4 faktor). Gələcək dövrdə istifadəçilər çox vaxt populyar yeni filmləri izləyir, ona görə "populyarlığa yaxın" modellər üstünlük qazanır.
-
-### Hybrid çəkiləri
-
-| Bucket | Tarixçə | w_cf (iALS) | w_cb (TF-IDF) | w_pop (trending) |
+| Açılan kurs sayı | hybrid | popularity | ease | content_embedding |
 |---|---|---|---|---|
-| cold | 0 | 0.0 | 0.0 | 1.0 |
-| light | 1–4 | 0.2 | 0.2 | 0.6 |
-| warm | ≥ 5 | 0.8 | 0.1 | 0.1 |
+| 0 | 0.0489 | 0.0489 | 0.0000 | 0.0000 |
+| 1 | 0.2159 | 0.0423 | 0.2155 | 0.1113 |
+| 3 | 0.2157 | 0.0404 | 0.2074 | 0.0925 |
 
-## Nəticələr — warm istifadəçilər (test, 1 159 istifadəçi)
+- Tarixçə yoxdursa, hybrid popularity ilə eynidir (cold çəkisi pop = 1.0). Tətbiqdə bu boşluğu onboarding profili
+  doldurur (bölmə 7).
+- Bir kurs belə kifayətdir: NDCG@10 0.0489-dan 0.2159-a qalxır. Cold tələbələrin gələcək qeydiyyatları adətən ilk
+  kurslarına yaxındır, ona görə bu dəyərlər warm tapşırıqdan yüksəkdir. Tapşırıqlar fərqli olduğundan iki cədvəl
+  birbaşa müqayisə edilmir.
 
-| Model | val NDCG@10 | test NDCG@10 [95% CI] | test Recall@20 | Coverage@10 |
-|---|---|---|---|---|
-| **hybrid** (seçilib) | 0.1384 | **0.2347** [0.219, 0.250] | 0.1066 | 0.058 |
-| ials | 0.1382 | 0.2267 [0.212, 0.241] | 0.1031 | 0.061 |
-| popularity | 0.1321 | 0.2071 [0.194, 0.220] | 0.1067 | 0.032 |
-| ease | 0.1312 | 0.2192 [0.205, 0.234] | 0.1059 | 0.099 |
-| pure_svd | 0.1291 | 0.2114 [0.197, 0.226] | 0.0980 | 0.087 |
-| user_knn | 0.1284 | 0.2186 [0.204, 0.234] | 0.0965 | 0.048 |
-| item_knn | 0.1272 | 0.2155 [0.201, 0.231] | 0.0963 | 0.059 |
-| content_tfidf | 0.0644 | 0.1302 [0.121, 0.141] | 0.0559 | 0.340 |
-| content_embedding | 0.0596 | 0.1042 [0.095, 0.113] | 0.0479 | 0.291 |
-| biased_mf | 0.0203 | 0.0433 [0.039, 0.048] | 0.0382 | 0.078 |
-| bias_baseline | 0.0181 | 0.0437 [0.040, 0.048] | 0.0309 | 0.010 |
+## 6. Robustness (per-user temporal split, test NDCG@10, 99 785 tələbə)
 
-Şərh:
-
-- Hybrid test-də ən yüksək NDCG@10-a malikdir: iALS-dən +3.5%, popularity-dən +13.3%. Hybrid ilə iALS-in CI-ları üst-üstə düşür — fərq kiçikdir və bu test dəstində statistik baxımdan qəti deyil.
-- Validation-da hybrid ilə iALS demək olar bərabərdir (0.1384 vs 0.1382). Hybrid-in çəkiləri validation-da seçildiyi üçün onun validation nəticəsi optimistdir.
-- Trending popularity çox güclü baseline-dır. Bu, temporal qiymətləndirmənin tipik nəticəsidir və dərsdə vurğulanmalıdır.
-- Content modelləri dəqiqlikdə zəifdir, amma ən yüksək coverage-ə malikdir (kataloqun 29–34%-i). Onların hybrid-dəki rolu yeni/az tanınan filmləri əlçatan etməkdir.
-- Explicit modellər RMSE-də yaxşıdır (BiasedMF test RMSE 0.8951, bias baseline 0.9198), amma top-N sıralamada ən zəifdir: "nə qədər bəyənəcək" ilə "nəyi seçəcək" fərqli suallardır.
-
-## Cold-start (NDCG@10)
-
-| Model | test n0 | test n1 | test n3 | test n5 | val n0 | val n1 | val n3 | val n5 |
+| hybrid | ease | user_knn | item_knn | ials | pure_svd | popularity | content_embedding | content_tfidf |
 |---|---|---|---|---|---|---|---|---|
-| hybrid | 0.4565 | 0.4455 | 0.4280 | 0.4452 | 0.3516 | 0.3576 | 0.3528 | 0.3545 |
-| popularity | 0.4565 | 0.4456 | 0.4316 | 0.4142 | 0.3516 | 0.3460 | 0.3390 | 0.3319 |
-| user_knn | 0.0264 | 0.3778 | 0.4159 | 0.4269 | 0.0175 | 0.3334 | 0.3516 | 0.3484 |
-| ials | 0.0264 | 0.3321 | 0.3769 | 0.4207 | 0.0175 | 0.2952 | 0.3403 | 0.3491 |
+| 0.1773 | 0.1832 | 0.1749 | 0.1576 | 0.1752 | 0.0688 | 0.0252 | 0.0583 | 0.0584 |
 
-- `n0`-da yalnız populyarlıq işləyir; CF modelləri boş tarixçə ilə təsadüfi nəticə verir (0.02).
-- Validation-da (611 istifadəçi) hybrid bütün *n* üçün popularity-dən yaxşıdır. Test-də cəmi 29 yeni istifadəçi var, fərqlər səs-küylüdür.
-- Onboarding janrları ilə zənginləşdirmə (cold bucket-də janr affinity, MMR) data ilə tənzimlənməyib: held-out "seçilmiş janrlar" siqnalı yoxdur. Bu, sənədləşdirilmiş heuristic-dir.
+Modellərin sırası qlobal split ilə uyğundur: collaborative ≫ content > popularity. Bu protokolda digər tələbələrin
+gələcək qeydiyyatları train-ə düşür, ona görə dəyərlər yalnız robustness üçün göstərilir.
 
-## Yeni filmlər
+## 7. Profil əsaslı tövsiyə (kitab, məqalə, OCW, karyera, bacarıq, texnologiya)
 
-Test dövründə ilk dəfə görünən filmlər üzrə relevant hədəflər çox azdır (44). Heç bir model onları top-20-də tapmayıb (new-item Recall@20 = 0). Content modelləri bu filmləri **skorlaya** bilir (onlar üçün CF skoru 0-dır), amma tanınmış filmlərlə rəqabətdə yuxarı qalxmırlar. UI-da reytinqsiz 177 film "Same vibe" (content) oxşarlığı ilə əlçatandır.
+Heç bir açıq dataset sərbəst mətnli tələbə profilini kitab, məqalə və ya peşə seçimi ilə əlaqələndirmir. Ona görə bu
+tövsiyələr **öyrədilmir və offline metriklə ölçülmür**; onlar sənədləşdirilmiş heuristic-dir
+(`recsys/inference/academic.py`, çəkilər `configs/default.yaml → academic`).
 
-## Robustness: per-user temporal split (NDCG@10, 5 774 istifadəçi)
+Hər resurs növü daxilində hər siqnal [0, 1]-ə min-max ilə miqyaslanır:
 
-| ease | item_knn | hybrid | user_knn | ials | pure_svd | popularity | content_tfidf | content_embedding | biased_mf | bias_baseline |
-|---|---|---|---|---|---|---|---|---|---|---|
-| 0.0845 | 0.0756 | 0.0736 | 0.0733 | 0.0708 | 0.0688 | 0.0535 | 0.0473 | 0.0389 | 0.0113 | 0.0097 |
+```
+score = 0.55·semantic + 0.15·overlap + 0.20·behavior + 0.10·popularity
+        + 0.25·max sim(müsbət feedback) − 0.35·max sim(rədd edilmiş)
+        + kiçik üstünlük bonusları (departament, dil, format, səviyyə)
+```
 
-Bu protokolda sıralama dəyişir: EASE birincidir, ItemKNN ikinci, hybrid üçüncüdür. Səbəb: hybrid-in çəkiləri və trending komponenti qlobal temporal ssenari üçün tənzimlənib; per-user split-də hər istifadəçinin "gələcəyi" müxtəlif tarixlərdədir və ümumi trend siqnalı az kömək edir. Bu, **qiymətləndirmə protokolunun model seçiminə təsirini** göstərən yaxşı dərs nümunəsidir. Əsas protokol real istifadəyə (keçmişdə öyrən, gələcəyi tövsiyə et) daha yaxın olduğu üçün seçim ona görə edilir.
+| Siqnal | Mənbə |
+|---|---|
+| semantic | profil mətni və resurs mətni arasında multilingual E5 kosinusu (`query:` / `passage:` prefiksləri) |
+| overlap | maraqlar, istənilən bacarıqlar, departament və karyera bacarıqlarının resursun sahə/texnologiya etiketlərində payı |
+| behavior | MOOCCubeX kursları: yuxarıdakı hybrid modelin fold-in balı; digər növlər: qəbul edilmiş resurslara oxşarlıq |
+| popularity | mənbənin öz siqnalı (qeydiyyat, sitat, nəşr sayı, peşə sayı), log miqyas |
 
-## Limitlər
+Niyə bu çəkilər:
 
-Tam siyahı hesabatın sonunda və dashboard-dadır (`LIMITATIONS` — `recsys/evaluation/report.py`). Əsasları: köhnə dataset (2000–2003), explicit reytinqlərin implicit kimi istifadəsi, kiçik test cold-start dəsti, sonrakı dövrə aid tag metadatası, offline metriklərin onlayn keyfiyyətə bərabər olmaması.
+- **Semantic əsas siqnaldır (0.55).** Onboarding-dən sonra yeganə zəngin məlumat profil mətnidir. E5 həm Çin, həm
+  ingilis mətnində işləyir.
+- **Overlap (0.15)** tələbənin açıq seçdiyi terminləri birbaşa mükafatlandırır və izahları ("Matches your interest:
+  …") mümkün edir.
+- **Behavior (0.20)** yalnız feedback olandan sonra işə düşür. Collaborative modellər testdə popularity-ni 2.6–2.8 dəfə
+  üstələdiyi üçün bu siqnala popularity-dən çox çəki verilib.
+- **Popularity (0.10)** yalnız bərabər namizədləri ayırır. Kitablarda nəşr sayı köhnə klassikləri üstün tutur.
+- **Rədd cəzası (0.35) müsbət bonusdan (0.25) böyükdür:** rədd açıq neqativ siqnaldır, qəbul isə yalnız maraqdır.
+- **MMR λ = 0.8:** siyahıda eyni mövzunun təkrarını azaldır, uyğunluğu az itirir.
+- E5 kosinusları sıxdır (əlaqəsiz mətnlər belə ≈ 0.75–0.80), ona görə "güclü oxşarlıq" həddi 0.88, feedback
+  oxşarlığı [0.80, 1] aralığından [0, 1]-ə yenidən miqyaslanır.
+
+**Karyera və bacarıq boşluğu.** O*NET 31.0 tələblər cədvəlindən: peşə üçün importance ≥ 3.0 olan bacarıq və bilik
+sahələri, eləcə də texnologiyalar (əvvəlcə "Hot Technology"). Boşluq = bu siyahıdan tələbənin bacarıqlarında
+olmayanlar. Hər boşluq üçün resurslar yalnız etiketə görə və ya güclü semantik oxşarlıqla (≥ 0.88) seçilir.
+
+**Roadmap.** Hədəflər: istənilən bacarıqlar, sonra karyera boşluğu (bacarıqlar importance sırası ilə, hot
+texnologiyalarla növbələşir). Hər hədəf üçün tələbənin dillərində 2 kurs və 1 kitab. Sıralama: MOOCCubeX
+prerequisite qrafı (1 163 kənar), sonra səviyyə, sonra prioritet. Semestr tutumu: floor(həftəlik saat / 6) kurs və
+bir kitab.
+
+**Necə yoxlanılır** (metrik deyil, düzgünlük yoxlaması):
+
+- `tests/unit/test_academic.py`: sintetik kataloqda növ filtri və maraq sırası, departament filtri, feedback olan
+  resursların çıxarılması, O*NET importance həddi (coverage 0.5), karyera skill match, axtarış, prerequisite sırası,
+  semestr tutumu.
+- `tests/api/test_api.py`: real kataloqda hər növ üçün tövsiyə, feedback-dən sonra siyahının dəyişməsi, skill gap,
+  roadmap, axtarış, provenance.
+- `recsys evaluate`: serving artefaktlarını yoxlayır, cold-start, fold-in və nümunə akademik profil üçün siyahı çap
+  edir (`"ok": true`, `"academic_ok": true`).
+- Frontend e2e (Playwright, 5 ssenari): onboarding və bütün dashboard bölmələri; rədd edilən tövsiyənin növbəti
+  siyahıdan çıxması; skill gap və roadmap; axtarış və provenance; hesabat səhifələri.
+
+## 8. OULAD erkən risk analitikası
+
+Sual: ilk 28 günün aktivliyindən Fail/Withdrawn nəticəsini proqnozlaşdırmaq. Bu, tövsiyə sistemindən ayrı analitik
+tapşırıqdır. **OULAD tələbələri tətbiq istifadəçiləri və ya MOOCCubeX tələbələri ilə birləşdirilmir.**
+
+- 27 553 tələbə, risk payı 44.2%.
+- Split təqdimata görə: train 11 818 · val 6 516 (2014B) · test 9 219 (2014J).
+- Demoqrafik sahələr (gender, region, highest_education, imd_band, age_band, disability) feature kimi istifadə
+  edilmir; yalnız ədalət auditində qrup kimi istifadə olunur.
+
+| Model | test ROC-AUC | PR-AUC | F1 | Recall | Precision |
+|---|---|---|---|---|---|
+| logistic_regression | 0.7121 | 0.5828 | 0.6289 | 0.6887 | 0.5786 |
+| **gradient_boosting** | **0.7285** [0.717, 0.740] | 0.6520 | 0.6346 | 0.7916 | 0.5295 |
+| majority baseline | 0.5000 | 0.4081 | — | — | — |
+
+Ən vacib feature-lər (test permutation, AUC azalması): `early_score_mean` 0.0923, `missed_early_assessments` 0.0426,
+`early_assessments_submitted` 0.0344. Ən az aktiv kvartildə risk payı 62.5%, ən aktivdə 27.1%.
+
+Ədalət auditi (test): recall qruplar arasında yaxındır (gender F 76.6% / M 80.8%; disability N 79.0% / Y 80.4%), amma
+false positive rate fərqlənir (F 52.9% / M 45.0%). Model fərdi qərar üçün deyil, kohort səviyyəsində analitika
+üçündür. Tam cədvəllər: `artifacts/reports/oulad_analytics.md`.
+
+## 9. Məhdudiyyətlər
+
+`model_comparison.json → limitations`-dan:
+
+- MOOCCubeX XuetangX platformasının datasıdır (Çin, 2015–2020); kurslar Çin dilindədir. Nəticələr başqa universitet
+  və ölkəyə birbaşa köçürülmür.
+- Siqnal implicit-dir: qeydiyyat kursun bəyənildiyini və ya bitirildiyini sübut etmir. Video və tapşırıq qeydləri
+  (20+ GB) bu versiyada istifadə edilmir.
+- Relevant = test dövründəki hər qeydiyyat. Faydalı olardı, amma yazılmadığı kurslar "səhv" sayılır; mütləq dəyərlər
+  aşağı qiymətləndirilir.
+- k-core filtri və seeded-hash nümunəsi aktiv tələbələrə doğru meyl yaradır.
+- Hybrid çəkiləri və komponentləri validation-da seçildiyi üçün hybrid-in validation nəticəsi optimistdir; qərəzsiz
+  müqayisə test sütunlarıdır.
+- Kitab, məqalə, karyera və texnologiya tövsiyələri üçün ground-truth yoxdur (bölmə 7).
+- O*NET ABŞ əmək bazarını təsvir edir.
+- OULAD bir Britaniya distant universitetinin 7 modulunu (2013–2014) əhatə edir; nəticələr korrelyativdir.
+- Offline metriklər onlayn keyfiyyətin (A/B test, istifadəçi tədqiqatı) əvəzi deyil.

@@ -1,0 +1,556 @@
+{
+  "generated_at": "2026-12-06T17:05:31+00:00",
+  "n_resources": 14476,
+  "by_type": {
+    "paper": 3896,
+    "mooc_course": 3781,
+    "ocw_course": 2587,
+    "book": 1894,
+    "technology": 1234,
+    "career": 1016,
+    "skill": 68
+  },
+  "type_labels": {
+    "mooc_course": "External online course (MOOC)",
+    "ocw_course": "Academic course materials (MIT OpenCourseWare)",
+    "university_course": "University elective (official catalogue)",
+    "book": "Book",
+    "paper": "Academic paper",
+    "career": "Career path / occupation",
+    "technology": "Programming language or technology",
+    "skill": "Professional skill or knowledge area"
+  },
+  "duplicates_dropped": 0,
+  "sources": {
+    "mit_ocw": {
+      "label": "MIT OpenCourseWare",
+      "types": {
+        "ocw_course": {
+          "rows": 2587,
+          "missing": {
+            "description": 0,
+            "language": 0,
+            "subjects": 0,
+            "departments": 0,
+            "level": 83,
+            "formats": 866,
+            "authors": 6,
+            "year": 4,
+            "url": 0,
+            "license": 0,
+            "popularity": 0,
+            "technologies": 2519
+          },
+          "languages": {
+            "en": 2587
+          },
+          "departments": {
+            "Engineering": 781,
+            "Humanities & Social Sciences": 769,
+            "Computer Science": 421,
+            "Other": 415,
+            "Natural Sciences": 357,
+            "Software Engineering": 308,
+            "Information Systems": 221,
+            "Data Science": 206,
+            "Mathematics": 198,
+            "Business Administration": 193,
+            "Economics": 75,
+            "Medicine & Health": 69
+          }
+        }
+      },
+      "limitations": "Course materials of MIT, not electives of the student's university. The API gives no syllabus text, reading lists or structured prerequisites; prerequisites appear only when the description states them.",
+      "license": "CC BY-NC-SA 4.0 (MIT OpenCourseWare)",
+      "build": {
+        "status": "ok",
+        "rows": 2587,
+        "fetch_manifest": {
+          "fetched_at": "2026-12-06T15:28:53+00:00",
+          "source": "mit_ocw",
+          "url": "https://api.learn.mit.edu/api/v1/courses/",
+          "params": {
+            "platform": "ocw",
+            "limit": 100
+          },
+          "api_count": 2587,
+          "records": 2587,
+          "license": "CC BY-NC-SA 4.0 (MIT OpenCourseWare)"
+        }
+      }
+    },
+    "mooccubex": {
+      "label": "MOOCCubeX (XuetangX, THU-KEG)",
+      "types": {
+        "mooc_course": {
+          "rows": 3781,
+          "missing": {
+            "description": 89,
+            "language": 0,
+            "subjects": 2890,
+            "departments": 0,
+            "level": 3781,
+            "formats": 0,
+            "authors": 46,
+            "year": 3781,
+            "url": 3781,
+            "license": 0,
+            "popularity": 1289,
+            "technologies": 3652
+          },
+          "languages": {
+            "zh": 3781
+          },
+          "departments": {
+            "Other": 2931,
+            "Humanities & Social Sciences": 288,
+            "Engineering": 205,
+            "Information Technology": 146,
+            "Computer Science": 125,
+            "Natural Sciences": 102,
+            "Business Administration": 70,
+            "Medicine & Health": 64,
+            "Mathematics": 42,
+            "Information Systems": 40,
+            "Economics": 36
+          }
+        }
+      },
+      "limitations": "Chinese-language MOOCs from XuetangX (2015-2020). Enrolment is implicit feedback: it shows interest, not satisfaction or completion. Only ~15% of courses carry human discipline labels; the rest are derived from linked concepts. No public course URLs are provided.",
+      "license": "MOOCCubeX research data (THU-KEG); academic research use, cite Yu et al. 2021",
+      "build": {
+        "status": "ok",
+        "rows": 3781,
+        "fetch_manifest": {
+          "fetched_at": "2026-12-06T16:13:09+00:00",
+          "source": "mooccubex",
+          "base_url": "https://lfs.aminer.cn/misc/moocdata/data/mooccube2",
+          "files": {
+            "entities/course.json": 44660123,
+            "entities/user.json": 806781726,
+            "entities/school.json": 627336,
+            "entities/teacher.json": 9103499,
+            "relations/course-field.json": 62687,
+            "relations/concept-course.txt": 19483276,
+            "relations/course-school.txt": 58353,
+            "relations/course-teacher.txt": 1595463,
+            "prerequisites/cs.json": 90196535,
+            "prerequisites/math.json": 61381372
+          },
+          "version": "MOOCCubeX (CIKM 2021 release, files dated 2021-06/11)",
+          "license": "MOOCCubeX research data (THU-KEG); academic research use, cite Yu et al. 2021"
+        }
+      }
+    },
+    "onet": {
+      "label": "O*NET 31.0 (USDOL/ETA)",
+      "types": {
+        "career": {
+          "rows": 1016,
+          "missing": {
+            "description": 0,
+            "language": 0,
+            "subjects": 108,
+            "departments": 0,
+            "level": 1016,
+            "formats": 1016,
+            "authors": 0,
+            "year": 1016,
+            "url": 0,
+            "license": 0,
+            "popularity": 1016,
+            "technologies": 1016
+          },
+          "languages": {
+            "en": 1016
+          },
+          "departments": {
+            "Other": 489,
+            "Humanities & Social Sciences": 139,
+            "Medicine & Health": 116,
+            "Business Administration": 109,
+            "Natural Sciences": 64,
+            "Engineering": 59,
+            "Information Technology": 28,
+            "Computer Science": 28,
+            "Economics": 14,
+            "Information Systems": 10,
+            "Mathematics": 10,
+            "Data Science": 8,
+            "Software Engineering": 6
+          }
+        },
+        "skill": {
+          "rows": 68,
+          "missing": {
+            "description": 0,
+            "language": 0,
+            "subjects": 0,
+            "departments": 0,
+            "level": 68,
+            "formats": 68,
+            "authors": 68,
+            "year": 68,
+            "url": 0,
+            "license": 0,
+            "popularity": 0,
+            "technologies": 67
+          },
+          "languages": {
+            "en": 68
+          },
+          "departments": {
+            "Other": 68
+          }
+        },
+        "technology": {
+          "rows": 1234,
+          "missing": {
+            "description": 1234,
+            "language": 0,
+            "subjects": 0,
+            "departments": 0,
+            "level": 1234,
+            "formats": 1234,
+            "authors": 1234,
+            "year": 1234,
+            "url": 0,
+            "license": 0,
+            "popularity": 0,
+            "technologies": 1234
+          },
+          "languages": {
+            "en": 1234
+          },
+          "departments": {
+            "Computer Science": 624,
+            "Information Technology": 624,
+            "Business Administration": 615,
+            "Humanities & Social Sciences": 472,
+            "Information Systems": 463,
+            "Software Engineering": 459,
+            "Engineering": 431,
+            "Natural Sciences": 352,
+            "Data Science": 306,
+            "Mathematics": 270,
+            "Medicine & Health": 236,
+            "Economics": 197,
+            "Other": 67
+          }
+        }
+      },
+      "limitations": "Describes the U.S. labour market (job titles, skills, technologies). Importance ratings come from U.S. incumbents/analysts and may differ in other countries.",
+      "license": "CC BY 4.0 (O*NET 31.0 Database, USDOL/ETA)",
+      "build": {
+        "status": "ok",
+        "rows": 2318,
+        "fetch_manifest": {
+          "fetched_at": "2026-12-06T15:34:01+00:00",
+          "source": "onet",
+          "url": "https://www.onetcenter.org/dl_files/database/db_31_0_text.zip",
+          "version": "31.0",
+          "bytes": 13183034,
+          "license": "CC BY 4.0 (O*NET 31.0 Database, USDOL/ETA)"
+        }
+      }
+    },
+    "openalex": {
+      "label": "OpenAlex",
+      "types": {
+        "paper": {
+          "rows": 3896,
+          "missing": {
+            "description": 0,
+            "language": 0,
+            "subjects": 0,
+            "departments": 0,
+            "level": 3896,
+            "formats": 0,
+            "authors": 1,
+            "year": 3,
+            "url": 0,
+            "license": 0,
+            "popularity": 0,
+            "technologies": 3716
+          },
+          "languages": {
+            "en": 3841,
+            "id": 37,
+            "fr": 8,
+            "es": 3,
+            "uk": 2,
+            "ms": 1
+          },
+          "departments": {
+            "Computer Science": 1920,
+            "Business Administration": 992,
+            "Engineering": 775,
+            "Data Science": 766,
+            "Mathematics": 597,
+            "Information Systems": 589,
+            "Economics": 399,
+            "Information Technology": 390,
+            "Software Engineering": 381
+          }
+        }
+      },
+      "limitations": "Most-cited papers per subfield (all-time and recent). Citation counts favour older papers; abstracts are publisher-provided and missing for some works.",
+      "license": "CC0 1.0 (OpenAlex metadata); full text under each paper's own licence",
+      "build": {
+        "status": "ok",
+        "rows": 3896,
+        "fetch_manifest": {
+          "fetched_at": "2026-12-06T15:30:18+00:00",
+          "source": "openalex",
+          "url": "https://api.openalex.org/works",
+          "subfields": {
+            "1702": "Artificial Intelligence",
+            "1707": "Computer Vision and Pattern Recognition",
+            "1710": "Information Systems",
+            "1712": "Software",
+            "1705": "Computer Networks and Communications",
+            "1708": "Hardware and Architecture",
+            "1709": "Human-Computer Interaction",
+            "1703": "Computational Theory and Mathematics",
+            "1706": "Computer Science Applications",
+            "1711": "Signal Processing",
+            "2613": "Statistics and Probability",
+            "1802": "Information Systems and Management",
+            "1404": "Management Information Systems",
+            "1408": "Strategy and Management",
+            "1406": "Marketing",
+            "2003": "Finance",
+            "2002": "Economics and Econometrics",
+            "2604": "Applied Mathematics",
+            "2208": "Electrical and Electronic Engineering",
+            "2210": "Mechanical Engineering"
+          },
+          "per_slice": 100,
+          "recent_from": 2019,
+          "filters": "type:article|review, has_abstract:true",
+          "sort": "cited_by_count:desc",
+          "records": 4000,
+          "license": "CC0 1.0 (OpenAlex metadata); full text under each paper's own licence"
+        }
+      }
+    },
+    "openlibrary": {
+      "label": "Open Library",
+      "types": {
+        "book": {
+          "rows": 1894,
+          "missing": {
+            "description": 1353,
+            "language": 15,
+            "subjects": 0,
+            "departments": 0,
+            "level": 1894,
+            "formats": 0,
+            "authors": 0,
+            "year": 1,
+            "url": 0,
+            "license": 0,
+            "popularity": 0,
+            "technologies": 1523
+          },
+          "languages": {
+            "en": 1862,
+            "unknown": 15,
+            "fr": 9,
+            "de": 6,
+            "zh": 2
+          },
+          "departments": {
+            "Computer Science": 502,
+            "Data Science": 468,
+            "Software Engineering": 434,
+            "Mathematics": 434,
+            "Information Technology": 356,
+            "Business Administration": 349,
+            "Economics": 302,
+            "Information Systems": 199,
+            "Engineering": 177
+          }
+        }
+      },
+      "limitations": "Subject-driven subset (most editions per subject). Descriptions exist for part of the works. Popularity = number of editions, which favours older classics.",
+      "license": "CC0 1.0 (Open Library metadata)",
+      "build": {
+        "status": "ok",
+        "rows": 1894,
+        "fetch_manifest": {
+          "fetched_at": "2026-12-06T15:51:08+00:00",
+          "source": "openlibrary",
+          "url": "https://openlibrary.org/search.json",
+          "subjects": [
+            "computer programming",
+            "computer science",
+            "algorithms",
+            "data structures (computer science)",
+            "artificial intelligence",
+            "machine learning",
+            "data mining",
+            "database management",
+            "software engineering",
+            "computer networks",
+            "computer security",
+            "operating systems (computers)",
+            "python (computer program language)",
+            "java (computer program language)",
+            "javascript (computer program language)",
+            "c (computer program language)",
+            "web site development",
+            "management information systems",
+            "information technology",
+            "statistics",
+            "probabilities",
+            "linear algebra",
+            "calculus",
+            "discrete mathematics",
+            "economics",
+            "microeconomics",
+            "macroeconomics",
+            "econometrics",
+            "management",
+            "marketing",
+            "entrepreneurship",
+            "accounting",
+            "finance",
+            "project management",
+            "electrical engineering",
+            "mechanical engineering",
+            "engineering mathematics"
+          ],
+          "per_subject": 80,
+          "sort": "editions",
+          "fiction_filter": [
+            "fiction",
+            "novel",
+            "juvenile literature",
+            "comic books",
+            "science fiction",
+            "fantasy"
+          ],
+          "descriptions": true,
+          "license": "CC0 1.0 (Open Library metadata)",
+          "search_records": 2960,
+          "work_records": 1894
+        },
+        "dropped_fiction": 340
+      }
+    },
+    "university": {
+      "label": "University elective catalogue",
+      "types": {},
+      "limitations": "No official catalogue is bundled. Electives appear only after an institution imports its file.",
+      "build": {
+        "status": "empty",
+        "rows": 0,
+        "fetch_manifest": {}
+      }
+    }
+  },
+  "derived": {
+    "technologies_tagged": 749,
+    "technology_rule_count": 44,
+    "prerequisite_edges": 1163,
+    "onet_requirements_rows": 93636
+  },
+  "behaviour_subset": {
+    "n_users": 99785,
+    "n_items_rated": 2492,
+    "n_interactions": 1246590,
+    "time_range": {
+      "min": "2019-08-16",
+      "max": "2020-12-07"
+    },
+    "adapter_info": {
+      "source": "mooccubex",
+      "version": "MOOCCubeX (CIKM 2021 release, files dated 2021-06/11)",
+      "license": "MOOCCubeX research data (THU-KEG); academic research use, cite Yu et al. 2021",
+      "feedback": "binary implicit: 1 = student enrolled in the course",
+      "rules": {
+        "min_user_courses": 3,
+        "min_item_users": 10,
+        "max_users": 100000,
+        "ts_window": [
+          "2015-01-01",
+          "2021-01-01"
+        ],
+        "seed": 42
+      },
+      "filtering_steps": {
+        "raw_enrolments": 11807090,
+        "raw_users": 3330294,
+        "in_course_catalog": 11523119,
+        "first_enrolment_per_pair": 11523119,
+        "in_time_window": 11523119,
+        "after_k_core": 8496686,
+        "users_after_k_core": 680075,
+        "after_user_sample_and_k_core": 1246590,
+        "k_core_iterations": 7,
+        "final_users": 99785,
+        "final_items_with_interactions": 2492
+      }
+    }
+  },
+  "oulad": {
+    "source": "OULAD",
+    "license": "CC BY 4.0 (Kuzilek et al., Scientific Data 2017)",
+    "modules": 7,
+    "presentations": [
+      "2013B",
+      "2013J",
+      "2014B",
+      "2014J"
+    ],
+    "enrolments": 32593,
+    "excluded_unregistered_before_cutoff": 5040,
+    "features": [
+      "clicks_total",
+      "clicks_before_start",
+      "clicks_week_1",
+      "clicks_week_2",
+      "clicks_week_3",
+      "clicks_week_4",
+      "clicks_forumng",
+      "clicks_homepage",
+      "clicks_oucontent",
+      "clicks_ouwiki",
+      "clicks_quiz",
+      "clicks_resource",
+      "clicks_subpage",
+      "clicks_url",
+      "active_days",
+      "distinct_resources",
+      "early_assessments_submitted",
+      "early_score_mean",
+      "early_submit_delay",
+      "early_assessments_due",
+      "missed_early_assessments",
+      "registered_days_before_start",
+      "num_of_prev_attempts",
+      "studied_credits",
+      "no_activity"
+    ],
+    "students_modelled": 27553,
+    "at_risk_share": 0.4416216020034116,
+    "split": {
+      "train": 11818,
+      "val": 6516,
+      "test": 9219,
+      "val_presentations": [
+        "2014B"
+      ],
+      "test_presentations": [
+        "2014J"
+      ]
+    }
+  },
+  "university_catalog": {
+    "status": "awaiting_official_data",
+    "file": null,
+    "accepted_rows": 0
+  },
+  "identity_policy": "Student identifiers of MOOCCubeX and OULAD are separate namespaces and are never merged. App users are local profiles, unrelated to dataset students."
+}

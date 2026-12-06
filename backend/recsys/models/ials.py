@@ -1,7 +1,8 @@
 """Implicit ALS (Hu, Koren & Volinsky, 2008), implemented with NumPy/SciPy.
 
 Every observed interaction is a positive preference p_ui = 1 with confidence
-c_ui = 1 + alpha * rating / 5; unobserved cells are p = 0 with confidence 1.
+c_ui = 1 + alpha * x_ui (x_ui = 1 for binary implicit feedback such as an enrolment);
+unobserved cells are p = 0 with confidence 1.
 
     min  sum_ui c_ui (p_ui - x_u . y_i)^2 + reg (||x_u||^2 + ||y_i||^2)
 
@@ -24,7 +25,7 @@ log = logging.getLogger(__name__)
 
 def _confidence(X: sparse.csr_matrix, alpha: float) -> sparse.csr_matrix:
     C = X.copy().astype(np.float64).tocsr()
-    C.data = 1.0 + alpha * (C.data / 5.0)
+    C.data = 1.0 + alpha * C.data
     return C
 
 

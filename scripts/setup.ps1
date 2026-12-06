@@ -1,9 +1,8 @@
-# One-time setup: dependencies, data, embedding model, preprocessing, training, database.
-# Usage (from the project root):  powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-Quick] [-Gpu] [-Posters]
+# One-time setup: dependencies, datasets (~1.3 GB), embedding model, catalogue, training, analytics, database.
+# Usage (from the project root):  powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 [-Quick] [-Gpu]
 param(
     [switch]$Quick,   # smoke-test training (one configuration per model, ~5 min)
-    [switch]$Gpu,     # install the CUDA 12.8 build of torch instead of the CPU build
-    [switch]$Posters  # also cache Wikipedia posters (rate-limited by Wikimedia: can take hours; resumable)
+    [switch]$Gpu      # install the CUDA 12.8 build of torch instead of the CPU build
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -27,7 +26,6 @@ try {
     Step "Running the data + training pipeline"
     $pipelineArgs = @("run", "recsys", "pipeline")
     if ($Quick) { $pipelineArgs += "--quick" }
-    if ($Posters) { $pipelineArgs += "--posters" }
     & uv @pipelineArgs
     Check "recsys pipeline"
 

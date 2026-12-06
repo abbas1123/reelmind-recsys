@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import { ApiError, api } from "../api/client";
 import type { User } from "../api/types";
 
-const KEY = "reelmind.profileId";
+const KEY = "acrs.profileId";
 
 function readStored(): number | null {
   try {
