@@ -1,18 +1,21 @@
-"""Dependency providers and shared helpers for routers."""
+"""Dependency providers and serializers shared by the routers."""
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterator
+from typing import Any
 
+import pandas as pd
 from fastapi import Depends, HTTPException, Request, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import posters
-from app.db import Item, User
-from app.schemas import ItemOut, ScoredItem, UserOut
+from app.db import User
+from app.schemas import RecommendationOut, ResourceOut, UserOut
 from recsys.config import Settings
-from recsys.inference.engine import RecommendationEngine
+from recsys.data.catalog import SOURCE_LABEL
+from recsys.data.sources.base import RESOURCE_TYPES
+from recsys.inference.academic import AcademicRecommender, Feedback, Profile
 
 
 def get_settings_dep(request: Request) -> Settings:
@@ -24,14 +27,14 @@ def get_db(request: Request) -> Iterator[Session]:
         yield session
 
 
-def get_engine(request: Request) -> RecommendationEngine:
-    engine = request.app.state.engine
-    if engine is None:
+def get_rec(request: Request) -> AcademicRecommender:
+    rec = request.app.state.academic
+    if rec is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=request.app.state.engine_error or "Recommendation engine not loaded. Run `uv run recsys pipeline`.",
+            detail=request.app.state.engine_error or "Recommender not loaded. Run `uv run recsys pipeline`.",
         )
-    return engine
+    return rec
 
 
 def get_user(user_id: int, db: Session = Depends(get_db)) -> User:
@@ -41,76 +44,85 @@ def get_user(user_id: int, db: Session = Depends(get_db)) -> User:
     return user
 
 
-def check_genres(engine: RecommendationEngine, *genres: str | None) -> None:
-    """422 for genre filters outside the catalog vocabulary (instead of silently returning nothing)."""
-    unknown = sorted({g for g in genres if g} - set(engine.genre_vocab))
-    if unknown:
-        raise HTTPException(status_code=422, detail=f"Unknown genres: {unknown}. Valid: {engine.genre_vocab}")
+def check_resource(rec: AcademicRecommender, rid: str) -> None:
+    if not rec.has(rid):
+        raise HTTPException(status_code=404, detail=f"Resource {rid!r} not found")
 
 
-def get_item(item_id: int, db: Session) -> Item:
-    item = db.get(Item, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail=f"Item {item_id} not found")
-    return item
+def check_department(rec: AcademicRecommender, department: str | None) -> None:
+    if department is None:
+        return
+    known = {d for ds in rec.catalog["departments"] for d in ds}
+    if department not in known:
+        raise HTTPException(status_code=422, detail=f"Unknown department {department!r}. Valid: {sorted(known)}")
 
 
 # ----------------------------------------------------------------- serializers
-def item_out(item: Item, engine: RecommendationEngine | None, max_tags: int = 8) -> ItemOut:
-    stats = engine.item_stats(item.id) if engine is not None and engine.has_item(item.id) else {}
-    return ItemOut(
-        id=item.id,
-        domain=item.domain,
-        title=item.title,
-        year=item.year,
-        genres=list(item.genres or []),
-        tags=list(item.tags or [])[:max_tags],
-        n_ratings=stats.get("n_ratings", 0),
-        mean_rating=round(stats["mean_rating"], 3) if stats.get("mean_rating") is not None else None,
-        external_ids=item.external_ids or {},
-        poster_url=posters.url_for(item.id),
+def _clean(v: Any) -> Any:
+    if isinstance(v, float) and (math.isnan(v) or math.isinf(v)):
+        return None
+    return v
+
+
+def _str(v: Any) -> str | None:
+    """Optional catalogue string: NaN/None/empty -> None (NaN is truthy, so `v or None` is not enough)."""
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return None
+    return str(v) or None
+
+
+_EXTRA_KEYS_LIST = {"course_numbers", "semester", "levels", "image_url", "fields_zh", "field_source", "n_videos",
+                    "n_exercises", "schools", "platform", "isbn", "edition_count", "pages_median", "ratings_average",
+                    "ratings_count", "venue", "doi", "open_access", "oa_url", "soc_code", "job_zone", "job_zone_name",
+                    "hot_technology", "in_demand", "n_occupations", "element_kind", "course_code", "credits",
+                    "availability_status", "university_id", "attribution"}
+
+
+def resource_out(rec: AcademicRecommender, rid: str, detail: bool = False,
+                 feedback: dict[str, tuple[str | None, float | None]] | None = None) -> ResourceOut:
+    r = rec.row(rid)
+    extra = dict(r["extra"]) if detail else {k: v for k, v in r["extra"].items() if k in _EXTRA_KEYS_LIST}
+    desc = _str(r["description"]) or ""
+    status_, rating = (feedback or {}).get(rid, (None, None))
+    return ResourceOut(
+        resource_id=rid, resource_type=r["resource_type"], type_label=RESOURCE_TYPES.get(r["resource_type"], ""),
+        source=r["source"], source_label=SOURCE_LABEL.get(r["source"], r["source"]), title=str(r["title"]),
+        description=desc if detail else (desc[:400] + ("…" if len(desc) > 400 else "")),
+        language=_str(r["language"]), subjects=list(r["subjects"])[:15], departments=list(r["departments"]),
+        level=_str(r["level"]), formats=list(r["formats"]), authors=list(r["authors"])[:6],
+        year=int(r["year"]) if pd.notna(r["year"]) else None, url=_str(r["url"]), license=_str(r["license"]),
+        popularity=_clean(float(r["popularity"])) if pd.notna(r["popularity"]) else None,
+        popularity_kind=_str(r["popularity_kind"]), technologies=list(r["technologies"]),
+        extra={k: _clean(v) for k, v in extra.items()}, provenance=dict(r["provenance"]) if detail else None,
+        user_status=status_, user_rating=rating,
     )
 
 
-def items_by_ids(db: Session, ids: list[int]) -> dict[int, Item]:
-    if not ids:
-        return {}
-    rows = db.scalars(select(Item).where(Item.id.in_(ids))).all()
-    return {r.id: r for r in rows}
-
-
-def scored(db: Session, engine: RecommendationEngine, rows: list[tuple[int, float, str | None, str | None, int | None]]
-           ) -> list[ScoredItem]:
-    lookup = items_by_ids(db, [r[0] for r in rows])
-    return [ScoredItem(item=item_out(lookup[i], engine), score=round(s, 5), reason=reason, source=src,
-                       because_item_id=because)
-            for i, s, reason, src, because in rows if i in lookup]
+def recs_out(rec: AcademicRecommender, rows: list[dict[str, Any]],
+             feedback: dict[str, tuple[str | None, float | None]] | None = None) -> list[RecommendationOut]:
+    return [RecommendationOut(resource=resource_out(rec, r["resource_id"], feedback=feedback), score=r["score"],
+                              reasons=r.get("reasons", []), signals=r.get("signals", {}),
+                              skill_match=r.get("skill_match")) for r in rows if rec.has(r["resource_id"])]
 
 
 def user_out(user: User) -> UserOut:
-    return UserOut(
-        id=user.id,
-        display_name=user.display_name,
-        ml_user_id=user.ml_user_id,
-        onboarding_done=user.onboarding_done,
-        created_at=user.created_at,
-        n_ratings=len(user.ratings),
-        n_favorites=len(user.favorites),
-        preferred_genres=sorted(p.genre for p in user.preferences),
-    )
+    return UserOut(id=user.id, display_name=user.display_name, onboarding_done=user.onboarding_done,
+                   profile=user.profile or {}, created_at=user.created_at, n_feedback=len(user.feedback))
 
 
-def user_history(user: User, engine: RecommendationEngine) -> list[tuple[int, float]]:
-    """MovieLens history (for linked profiles) + app ratings (override) + favorites as 5 stars if unrated."""
-    hist: dict[int, float] = {}
-    if user.ml_user_id is not None:
-        hist.update(dict(engine.movielens_history(user.ml_user_id)))
-    hist.update({r.item_id: float(r.rating) for r in user.ratings})
-    for f in user.favorites:
-        hist.setdefault(f.item_id, 5.0)
-    return list(hist.items())
+def user_profile(user: User) -> Profile:
+    return Profile.from_dict(user.profile or {})
 
 
-def has_app_activity(user: User) -> bool:
-    return bool(user.ratings) or bool(user.favorites)
+def user_feedback(user: User) -> list[Feedback]:
+    out: list[Feedback] = []
+    for f in user.feedback:
+        if f.status:
+            out.append(Feedback(f.resource_id, f.status))
+        if f.rating is not None:
+            out.append(Feedback(f.resource_id, "rated", f.rating))
+    return out
 
+
+def feedback_map(user: User | None) -> dict[str, tuple[str | None, float | None]]:
+    return {f.resource_id: (f.status, f.rating) for f in user.feedback} if user else {}

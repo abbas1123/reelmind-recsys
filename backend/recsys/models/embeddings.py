@@ -92,14 +92,18 @@ def load_model(settings: Settings):
 
         device = resolve_device(settings.embeddings.device)
         log.info("Loading embedding model from %s on %s", path, device)
-        _MODEL_CACHE[key] = SentenceTransformer(str(path), device=device)
+        model = SentenceTransformer(str(path), device=device)
+        model.max_seq_length = settings.embeddings.max_seq_length
+        _MODEL_CACHE[key] = model
     return _MODEL_CACHE[key]
 
 
-def encode(texts: list[str], settings: Settings, normalize: bool = True) -> np.ndarray:
+def encode(texts: list[str], settings: Settings, normalize: bool = True, kind: str = "query") -> np.ndarray:
+    """Encode texts. E5-style models expect "query: " / "passage: " prefixes (configurable, may be empty)."""
     model = load_model(settings)
-    vecs = model.encode(texts, batch_size=settings.embeddings.batch_size, show_progress_bar=False,
-                        normalize_embeddings=normalize, convert_to_numpy=True)
+    prefix = settings.embeddings.query_prefix if kind == "query" else settings.embeddings.passage_prefix
+    vecs = model.encode([prefix + t for t in texts], batch_size=settings.embeddings.batch_size,
+                        show_progress_bar=False, normalize_embeddings=normalize, convert_to_numpy=True)
     return np.asarray(vecs, dtype=np.float32)
 
 
@@ -110,7 +114,7 @@ def item_embeddings(texts: list[str], settings: Settings) -> np.ndarray:
     if path.exists():
         return np.load(path)
     log.info("Encoding %d item documents with %s", len(texts), settings.embeddings.model_name)
-    vecs = encode(texts, settings)
+    vecs = encode(texts, settings, kind="passage")
     path.parent.mkdir(parents=True, exist_ok=True)
     np.save(path, vecs)
     return vecs

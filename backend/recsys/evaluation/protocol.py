@@ -113,7 +113,7 @@ def mask_seen(scores: np.ndarray, history: sparse.csr_matrix) -> np.ndarray:
 
 
 def ranking_metrics(scores: np.ndarray, task: EvalTask, ks: list[int], item_popularity: np.ndarray,
-                    n_train_users: int, genre_matrix: sparse.csr_matrix, bootstrap: int = 0, seed: int = 42,
+                    n_train_users: int, category_matrix: sparse.csr_matrix, bootstrap: int = 0, seed: int = 42,
                     light_max: int = 20, primary: str = "ndcg@10") -> dict[str, Any]:
     """Compute every ranking metric for already-computed scores (seen items are masked here)."""
     if task.n_users == 0:
@@ -143,7 +143,7 @@ def ranking_metrics(scores: np.ndarray, task: EvalTask, ks: list[int], item_popu
     top = recs[:, :k0]
     out["beyond"] = {
         f"coverage@{k0}": M.catalog_coverage(top, scores.shape[1]),
-        f"ild@{k0}": M.intra_list_diversity(top, genre_matrix),
+        f"ild@{k0}": M.intra_list_diversity(top, category_matrix),
         f"novelty@{k0}": M.novelty(top, item_popularity, n_train_users),
         f"gini@{k0}": M.gini_index(top, scores.shape[1]),
     }

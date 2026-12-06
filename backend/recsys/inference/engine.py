@@ -1,7 +1,7 @@
 """Inference engine: loads saved artifacts once and answers recommendation queries.
 
 Independent from the web layer — the FastAPI app, the CLI and the tests all use this class.
-Histories are lists of ``(item_id, rating)``; brand-new users are served by fold-in
+Histories are lists of ``(item_id, value)`` (value 1 = enrolled / accepted); brand-new users are served by fold-in
 (no retraining), users with no history by the cold-start module.
 """
 
@@ -82,8 +82,8 @@ class RecommendationEngine:
         return self.data.item_id_to_idx
 
     @cached_property
-    def genre_vocab(self) -> list[str]:
-        return self.data.genre_vocab
+    def category_vocab(self) -> list[str]:
+        return self.data.category_vocab
 
     def has_item(self, item_id: int) -> bool:
         return int(item_id) in self.item_index
@@ -94,67 +94,66 @@ class RecommendationEngine:
     def item_ids(self, idx: np.ndarray | list[int]) -> list[int]:
         return [int(self._idx_to_item[i]) for i in idx]
 
-    def genre_mask(self, genre: str | None) -> np.ndarray | None:
-        if not genre:
+    def category_mask(self, category: str | None) -> np.ndarray | None:
+        if not category:
             return None
-        if genre not in self.genre_vocab:
+        if category not in self.category_vocab:
             return np.zeros(self.n_items, dtype=bool)
-        col = self.genre_vocab.index(genre)
-        return np.asarray(self.data.genre_matrix[:, col].toarray()).ravel() > 0
+        col = self.category_vocab.index(category)
+        return np.asarray(self.data.category_matrix[:, col].toarray()).ravel() > 0
 
     def item_stats(self, item_id: int) -> dict[str, Any]:
         pop = self.hybrid.components["pop"]
         i = self.item_index[int(item_id)]
-        return {"n_ratings": int(pop.counts[i]), "mean_rating": float(pop.mean_rating[i]) if pop.counts[i] else None,
-                "bayes_rating": float(pop.bayes_avg[i])}
+        return {"n_enrollments": int(pop.counts[i])}
 
     @cached_property
-    def _ml_histories(self) -> dict[int, list[tuple[int, float]]]:
+    def _dataset_histories(self) -> dict[int, list[tuple[int, float]]]:
         df = self.data.interactions[["user_id", "item_id", "rating"]]
         out: dict[int, list[tuple[int, float]]] = {}
         for uid, iid, r in df.itertuples(index=False):
             out.setdefault(int(uid), []).append((int(iid), float(r)))
         return out
 
-    def movielens_history(self, user_id: int) -> list[tuple[int, float]]:
-        return list(self._ml_histories.get(int(user_id), []))
+    def dataset_history(self, user_id: int) -> list[tuple[int, float]]:
+        return list(self._dataset_histories.get(int(user_id), []))
 
-    def movielens_user_ids(self) -> list[int]:
-        return sorted(self._ml_histories)
+    def dataset_user_ids(self) -> list[int]:
+        return sorted(self._dataset_histories)
 
     # ---------------------------------------------------------- recommendation
     def _to_vector(self, history: list[tuple[int, float]]) -> sparse.csr_matrix:
         ratings = {self.item_index[int(i)]: float(r) for i, r in history if int(i) in self.item_index}
         return history_vector(ratings, self.n_items)
 
-    def recommend(self, history: list[tuple[int, float]], k: int = 20, preferred_genres: list[str] | None = None,
-                  genre: str | None = None, exclude: set[int] | None = None, strategy: str = "hybrid",
-                  ml_user_id: int | None = None) -> list[Recommendation]:
+    def recommend(self, history: list[tuple[int, float]], k: int = 20, preferred_categories: list[str] | None = None,
+                  category: str | None = None, exclude: set[int] | None = None, strategy: str = "hybrid",
+                  dataset_user_id: int | None = None) -> list[Recommendation]:
         """Top-k items for a history. ``strategy``: hybrid | cf | content | popularity."""
         exclude_idx = {self.item_index[int(i)] for i in (exclude or set()) if int(i) in self.item_index}
         vec = self._to_vector(history)
         seen = set(vec.indices.tolist()) | exclude_idx
-        allowed = self.genre_mask(genre)
+        allowed = self.category_mask(category)
 
         if vec.nnz == 0:
             # CF and content scores are constant for an empty history, so every strategy falls back to cold start.
-            picks = cold_start.recommend_new_user(self._cold_base, self.data.genre_matrix, self.genre_vocab,
-                                                  preferred_genres, k, seen, allowed)
+            picks = cold_start.recommend_new_user(self._cold_base, self.data.category_matrix, self.category_vocab,
+                                                  preferred_categories, k, seen, allowed)
             return [Recommendation(self.item_ids([i])[0], s, reason, "cold_start") for i, s, reason in picks]
 
         # Use the stored training row only when the history is exactly the MovieLens user's training history.
         user_idx = None
-        if ml_user_id is not None and len(history) == len(self._ml_histories.get(int(ml_user_id), [])):
-            uidx = self.data.user_id_to_idx.get(int(ml_user_id))
+        if dataset_user_id is not None and len(history) == len(self._dataset_histories.get(int(dataset_user_id), [])):
+            uidx = self.data.user_id_to_idx.get(int(dataset_user_id))
             user_idx = np.array([uidx]) if uidx is not None else None
 
         raw = self.hybrid.component_scores(vec, user_idx)
         if strategy == "hybrid":
             scores = self.hybrid.combine_scores(raw, np.array([vec.nnz]))[0]
-            if preferred_genres and vec.nnz < self.hybrid.warm_min_history:
-                boost = self.settings.hybrid.genre_pref_boost
-                scores = scores + boost * cold_start.genre_affinity(self.data.genre_matrix, self.genre_vocab,
-                                                                    preferred_genres)
+            if preferred_categories and vec.nnz < self.hybrid.warm_min_history:
+                boost = self.settings.hybrid.category_pref_boost
+                scores = scores + boost * cold_start.category_affinity(self.data.category_matrix, self.category_vocab,
+                                                                    preferred_categories)
         elif strategy in ("cf", "content", "popularity"):
             key = {"cf": "cf", "content": "cb", "popularity": "pop"}[strategy]
             scores = minmax_rows(raw[key])[0]
@@ -174,7 +173,7 @@ class RecommendationEngine:
         """Attribute item j to the history item that contributes most (CF item-item + content similarity)."""
         item_id = int(self._idx_to_item[j])
         hist, ratings = vec.indices, vec.data
-        liked = hist[ratings >= 4]  # never explain with a film the user rated low
+        liked = hist[ratings >= self.settings.evaluation.relevance_threshold]  # never explain with a disliked item
         # The popularity ranking ignores the history, so a "because you liked" attribution would be false.
         if len(liked) and strategy != "popularity":
             contrib = np.zeros(len(liked))
@@ -187,9 +186,10 @@ class RecommendationEngine:
             if contrib.max() > 0:
                 src = int(liked[int(np.argmax(contrib))])
                 src_id = int(self._idx_to_item[src])
-                return Recommendation(item_id, score, f"Because you liked {self.title(src_id)}", strategy, src_id)
-        genres = self.items.at[j, "genres"]
-        reason = f"Trending in {genres[0]}" if len(genres) else "Trending"
+                return Recommendation(item_id, score, f"Students who took {self.title(src_id)} also enrolled", strategy,
+                                      src_id)
+        categories = self.items.at[j, "categories"]
+        reason = f"Trending in {categories[0]}" if len(categories) else "Trending"
         return Recommendation(item_id, score, reason, strategy)
 
     def _item_item_column(self, j: int) -> np.ndarray | None:
@@ -243,25 +243,25 @@ class RecommendationEngine:
         row = mat[j]
         return np.asarray(row.toarray()).ravel() if sparse.issparse(row) else np.asarray(row).ravel()
 
-    def trending(self, k: int = 20, genre: str | None = None, exclude: set[int] | None = None) -> list[int]:
+    def trending(self, k: int = 20, category: str | None = None, exclude: set[int] | None = None) -> list[int]:
         """Time-decayed popularity at the end of the dataset (or all-time counts if decay is off)."""
         scores = self.hybrid.components["pop"].scores_.astype(np.float64).copy()
-        return self._rank(scores, k, genre, exclude)
+        return self._rank(scores, k, category, exclude)
 
-    def top_rated(self, k: int = 20, genre: str | None = None, min_ratings: int = 50,
+    def top_rated(self, k: int = 20, category: str | None = None, min_ratings: int = 50,
                   exclude: set[int] | None = None) -> list[int]:
         pop = self.hybrid.components["pop"]
         scores = np.where(pop.counts >= min_ratings, pop.bayes_avg, -np.inf).astype(np.float64)
-        return self._rank(scores, k, genre, exclude)
+        return self._rank(scores, k, category, exclude)
 
-    def onboarding_candidates(self, genres: list[str], k: int = 24) -> list[int]:
-        """Well-known movies from the chosen genres for the user to rate during onboarding."""
-        picks = cold_start.recommend_new_user(self._cold_base, self.data.genre_matrix, self.genre_vocab, genres, k,
+    def onboarding_candidates(self, categories: list[str], k: int = 24) -> list[int]:
+        """Well-known movies from the chosen categories for the user to rate during onboarding."""
+        picks = cold_start.recommend_new_user(self._cold_base, self.data.category_matrix, self.category_vocab, categories, k,
                                               set(), None)
         return [int(self._idx_to_item[i]) for i, _, _ in picks]
 
-    def _rank(self, scores: np.ndarray, k: int, genre: str | None, exclude: set[int] | None) -> list[int]:
-        allowed = self.genre_mask(genre)
+    def _rank(self, scores: np.ndarray, k: int, category: str | None, exclude: set[int] | None) -> list[int]:
+        allowed = self.category_mask(category)
         if allowed is not None:
             scores[~allowed] = -np.inf
         for iid in exclude or set():
@@ -308,11 +308,11 @@ class RecommendationEngine:
     def self_check(self, n_users: int = 20) -> dict[str, Any]:
         """Verify that saved artifacts give valid recommendations for real users and a new user."""
         rng = np.random.default_rng(self.settings.seed)
-        users = rng.choice(self.movielens_user_ids(), size=min(n_users, len(self._ml_histories)), replace=False)
+        users = rng.choice(self.dataset_user_ids(), size=min(n_users, len(self._dataset_histories)), replace=False)
         problems = []
         for uid in users:
-            hist = self.movielens_history(int(uid))
-            recs = self.recommend(hist, k=10, ml_user_id=int(uid))
+            hist = self.dataset_history(int(uid))
+            recs = self.recommend(hist, k=10, dataset_user_id=int(uid))
             seen = {i for i, _ in hist}
             ids = [r.item_id for r in recs]
             if len(ids) != 10 or len(set(ids)) != 10:
@@ -321,8 +321,9 @@ class RecommendationEngine:
                 problems.append(f"user {uid}: recommended already-seen items {seen & set(ids)}")
             if not all(self.has_item(i) for i in ids):
                 problems.append(f"user {uid}: unknown item ids")
-        cold = self.recommend([], k=10, preferred_genres=["Comedy", "Animation"])
-        new_user = self.recommend([(1, 5.0), (2355, 5.0), (3114, 4.0)], k=10)  # Toy Story, A Bug's Life, Toy Story 2
+        cold = self.recommend([], k=10, preferred_categories=self.category_vocab[:2])
+        donor = self.dataset_history(int(users[0]))[:3]  # a real student's first enrolments, served by fold-in
+        new_user = self.recommend(donor, k=10)
         return {
             "checked_users": len(users),
             "problems": problems,

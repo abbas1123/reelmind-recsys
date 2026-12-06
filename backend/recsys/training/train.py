@@ -56,7 +56,7 @@ def build_item_side(data: ProcessedData, settings: Settings, use_embeddings: boo
         else:
             log.warning("Embedding model not cached; content_embedding and semantic search are disabled. "
                         "Run `uv run recsys download-models` to enable them.")
-    return ItemSide(texts=data.items["text"].tolist(), genre_matrix=data.genre_matrix, embeddings=emb)
+    return ItemSide(texts=data.items["text"].tolist(), category_matrix=data.category_matrix, embeddings=emb)
 
 
 def library_versions() -> dict[str, str]:
@@ -81,7 +81,7 @@ class _Evaluator:
 
     def full(self, scores: np.ndarray, task: EvalTask, pop_key: str, bootstrap: bool = True) -> dict[str, Any]:
         return ranking_metrics(scores, task, self.ev.k_values, self.pop[pop_key], self.n_users[pop_key],
-                               self.data.genre_matrix, bootstrap=self.ev.bootstrap_samples if bootstrap else 0,
+                               self.data.category_matrix, bootstrap=self.ev.bootstrap_samples if bootstrap else 0,
                                seed=self.settings.seed, light_max=self.ev.light_user_max_train,
                                primary=self.metric)
 
@@ -124,7 +124,10 @@ def run_training(settings: Settings, quick: bool = False, only: list[str] | None
     evaluator = _Evaluator(data, settings, X)
     bs = ev.eval_batch_size
 
-    names = [n for n in MODEL_ORDER if (only is None or n in only or n == "popularity")]
+    implicit = settings.dataset.feedback == "implicit"
+    names = [n for n in MODEL_ORDER if (only is None or n in only or n == "popularity")
+             and n in settings.models and not (implicit and MODELS[n].predicts_ratings)]
+    log.info("Models to train (%s feedback): %s", settings.dataset.feedback, names)
     report_models: dict[str, Any] = {}
     val_cache: dict[str, dict[str, Any]] = {}
     best_params: dict[str, dict[str, Any]] = {}
@@ -225,6 +228,7 @@ def run_training(settings: Settings, quick: bool = False, only: list[str] | None
         "protocol": {
             "primary_metric": metric,
             "relevance_threshold": thr,
+            "feedback": settings.dataset.feedback,
             "k_values": ev.k_values,
             "bootstrap_samples": ev.bootstrap_samples,
             "tasks": {t.name: t.n_users for t in [*tasks.values(), *cold_val, *cold_test]},

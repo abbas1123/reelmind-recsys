@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from recsys.data.features import genre_matrix, genre_vocabulary
+from recsys.data.features import category_matrix, category_vocabulary
 
 
 @dataclass
@@ -31,12 +31,12 @@ class ProcessedData:
         return len(self.items)
 
     @cached_property
-    def genre_vocab(self) -> list[str]:
-        return genre_vocabulary(self.items["genres"])
+    def category_vocab(self) -> list[str]:
+        return category_vocabulary(self.items["categories"])
 
     @cached_property
-    def genre_matrix(self) -> sparse.csr_matrix:
-        return genre_matrix(self.items["genres"], self.genre_vocab)
+    def category_matrix(self) -> sparse.csr_matrix:
+        return category_matrix(self.items["categories"], self.category_vocab)
 
     @cached_property
     def item_id_to_idx(self) -> dict[int, int]:
@@ -60,7 +60,7 @@ class ProcessedData:
         if not (processed_dir / "items.parquet").exists():
             raise FileNotFoundError(f"No processed data in {processed_dir}. Run `uv run recsys preprocess`.")
         items = pd.read_parquet(processed_dir / "items.parquet")
-        items["genres"] = items["genres"].map(list)
+        items["categories"] = items["categories"].map(list)
         items["tags"] = items["tags"].map(list)
         interactions = pd.read_parquet(processed_dir / "interactions.parquet")
         users = pd.read_parquet(processed_dir / "users.parquet")

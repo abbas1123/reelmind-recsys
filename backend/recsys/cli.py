@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -11,8 +12,11 @@ import typer
 from recsys.config import get_settings
 from recsys.logging_utils import setup_logging
 
-app = typer.Typer(help="Local recommendation system: data, training, evaluation, serving.", no_args_is_help=True)
+app = typer.Typer(help="Academic & Career Recommendation System: data, training, evaluation, serving.",
+                  no_args_is_help=True)
 log = logging.getLogger("recsys.cli")
+
+ALL_SOURCES = ("mooccubex", "oulad", "onet", "mit_ocw", "openalex", "openlibrary")
 
 
 @app.callback()
@@ -29,37 +33,66 @@ def version() -> None:
 
 
 @app.command()
-def download(force: Annotated[bool, typer.Option(help="Re-download even if verified")] = False) -> None:
-    """Download MovieLens 1M (+ ML-32M metadata) once, verify MD5, extract needed files."""
-    from recsys.data.download import download_all
+def download(
+    source: Annotated[list[str] | None, typer.Option(help=f"Repeatable; default all: {', '.join(ALL_SOURCES)}")] = None,
+    force: Annotated[bool, typer.Option(help="Re-download even if present")] = False,
+) -> None:
+    """Download the real datasets once into data/raw/<source>/ (with a fetch manifest each)."""
+    from recsys.data.sources import mit_ocw, mooccubex, onet, openalex, openlibrary, oulad
 
     s = get_settings()
-    download_all(s.p.raw_dir, enrich=s.dataset.enrich_with_ml32m, force=force)
+    raw, sc = s.p.raw_dir, s.sources
+    jobs = {
+        "mooccubex": lambda: mooccubex.download(raw, force=force),
+        "oulad": lambda: oulad.download(raw, force=force),
+        "onet": lambda: onet.download(raw, force=force),
+        "mit_ocw": lambda: mit_ocw.download(raw, force=force),
+        "openalex": lambda: openalex.download(raw, sc.openalex_per_slice, sc.openalex_recent_from, force=force),
+        "openlibrary": lambda: openlibrary.download(raw, sc.openlibrary_per_subject, sc.openlibrary_descriptions,
+                                                    force=force),
+    }
+    for name in source or ALL_SOURCES:
+        if name not in jobs:
+            raise typer.Exit(code=_fail(f"Unknown source {name}. Valid: {', '.join(ALL_SOURCES)}"))
+        log.info("== download %s", name)
+        info = jobs[name]()
+        typer.echo(json.dumps({"source": name, **{k: v for k, v in info.items() if k in ("records", "bytes",
+                                                                                     "api_count", "search_records",
+                                                                                     "work_records")}}))
 
 
 @app.command("download-models")
 def download_models() -> None:
-    """Cache the sentence-transformers model locally for offline use."""
+    """Cache the multilingual sentence-transformers model locally for offline use."""
     from recsys.models.embeddings import download_model
 
     download_model(get_settings())
 
 
-@app.command("download-posters")
-def download_posters() -> None:
-    """Cache film posters from Wikipedia (one time, no API key; needs processed data)."""
-    from recsys.data.posters import download_posters as run
-
-    typer.echo(json.dumps(run(get_settings())))
-
-
 @app.command()
 def preprocess() -> None:
-    """Validate, index, split and save the dataset; write the EDA report."""
+    """MOOCCubeX subset: validate, index, split (temporal), save; write the EDA report."""
     from recsys.data.preprocess import run_preprocess
 
     manifest = run_preprocess(get_settings())
     typer.echo(json.dumps({k: manifest[k] for k in ("n_users", "n_items", "n_interactions", "split_sizes")}))
+
+
+@app.command("build-catalog")
+def build_catalog() -> None:
+    """Unify all sources into the catalogue (with provenance) and write the dataset report."""
+    from recsys.data.catalog import build_catalog as run
+
+    report = run(get_settings())
+    typer.echo(json.dumps({"n_resources": report["n_resources"], "by_type": report["by_type"]}))
+
+
+@app.command("index-catalog")
+def index_catalog() -> None:
+    """Embed every catalogue resource (multilingual E5) and fit the keyword index."""
+    from recsys.inference.academic import build_catalog_index
+
+    typer.echo(json.dumps(build_catalog_index(get_settings())))
 
 
 @app.command()
@@ -72,6 +105,16 @@ def train(
 
     report = run_training(get_settings(), quick=quick, only=only)
     typer.echo(f"Selected model: {report['selection']['selected']}")
+
+
+@app.command()
+def analytics() -> None:
+    """OULAD learning analytics: early-engagement risk model + insights report."""
+    from recsys.analytics.oulad import run_analytics
+
+    r = run_analytics(get_settings())
+    typer.echo(json.dumps({"model": r["selected"]["model"], "test_roc_auc": round(r["test"]["roc_auc"], 4),
+                           "ci95": [round(x, 4) for x in r["test"]["roc_auc_ci95"]]}))
 
 
 @app.command()
@@ -92,38 +135,66 @@ def evaluate(check: Annotated[bool, typer.Option(help="Also verify the serving a
         typer.echo(f"{row['model']:<18} {m['val']['metrics'][metric]:>12.4f} {m['test']['metrics'][metric]:>12.4f}")
     typer.echo(f"Selected: {report['selection']['selected']}")
     if check:
+        from recsys.inference.academic import AcademicRecommender, Profile
         from recsys.inference.engine import RecommendationEngine
 
-        result = RecommendationEngine.load(s).self_check()
-        typer.echo(json.dumps(result, indent=2))
+        engine = RecommendationEngine.load(s)
+        result = engine.self_check()
+        rec = AcademicRecommender.load(s, engine)
+        demo = Profile(department="Computer Science", interests=["machine learning", "data science"],
+                       skills_want=["Python"], languages=["en"])
+        recs = rec.recommend(demo, k=10)
+        result["academic_ok"] = len(recs) == 10 and len({r["resource_id"] for r in recs}) == 10
+        result["ok"] = bool(result["ok"] and result["academic_ok"])
+        result["academic_example"] = [rec.row(r["resource_id"])["title"] for r in recs[:5]]
+        typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
 
 @app.command()
 def recommend(
-    user: Annotated[int, typer.Option(help="MovieLens user id")] = 1,
+    profile: Annotated[Path, typer.Option(help="JSON file with profile fields (see Profile dataclass)")],
+    resource_type: Annotated[str | None, typer.Option("--type", help="Resource type filter")] = None,
     k: Annotated[int, typer.Option(help="How many items")] = 10,
 ) -> None:
-    """Print top-k recommendations for a real MovieLens user from the saved serving model."""
+    """Print recommendations for a profile JSON from the saved serving artifacts."""
+    from recsys.inference.academic import AcademicRecommender, Profile
     from recsys.inference.engine import RecommendationEngine
 
-    engine = RecommendationEngine.load(get_settings())
-    history = engine.movielens_history(user)
-    if not history:
-        raise typer.Exit(code=_fail(f"MovieLens user {user} not found (valid ids: 1..6040)."))
-    typer.echo(f"User {user}: {len(history)} ratings in history")
-    for r in engine.recommend(history, k=k):
-        typer.echo(f"  {r.score:6.3f}  {engine.title(r.item_id):<55} {r.reason}")
+    s = get_settings()
+    rec = AcademicRecommender.load(s, RecommendationEngine.load(s))
+    p = Profile.from_dict(json.loads(profile.read_text(encoding="utf-8")))
+    for r in rec.recommend(p, resource_type=resource_type, k=k):
+        row = rec.row(r["resource_id"])
+        typer.echo(f"  {r['score']:6.3f}  [{row['resource_type']}] {row['title'][:60]:<60} {'; '.join(r['reasons'])}")
+
+
+@app.command("catalog-template")
+def catalog_template(path: Annotated[Path, typer.Argument()] = Path("university_catalog_template.csv")) -> None:
+    """Write the empty CSV template (header only) for the official university elective catalogue."""
+    from recsys.data.sources.university import write_template
+
+    typer.echo(f"Template written to {write_template(path)}")
+
+
+@app.command("import-catalog")
+def import_catalog(path: Annotated[Path, typer.Argument(help="CSV or Excel file from the university")]) -> None:
+    """Validate and import an official university elective catalogue, then rebuild the catalogue."""
+    from recsys.data.sources.university import import_file
+
+    s = get_settings()
+    typer.echo(json.dumps(import_file(path, s.p.raw_dir), indent=2, default=str))
+    build_catalog()
+    index_catalog()
 
 
 @app.command("seed-db")
 def seed_db() -> None:
-    """Create the SQLite app database and load the item catalog."""
-    from app.db import init_db, seed_items
+    """Create the SQLite app database."""
+    from app.db import init_db
 
     s = get_settings()
     init_db(s)
-    n = seed_items(s)
-    typer.echo(f"Seeded {n} items into {s.p.db_path}")
+    typer.echo(f"Database ready at {s.p.db_path}")
 
 
 @app.command()
@@ -142,22 +213,20 @@ def serve(
 def pipeline(
     quick: Annotated[bool, typer.Option(help="Quick training (smoke test)")] = False,
     skip_download: Annotated[bool, typer.Option(help="Use already downloaded files")] = False,
-    posters: Annotated[bool, typer.Option(help="Also cache Wikipedia posters (rate-limited: can take hours)")] = False,
 ) -> None:
-    """download -> download-models -> preprocess -> [download-posters] -> train -> seed-db, in order."""
+    """download -> download-models -> preprocess -> build-catalog -> index-catalog -> train -> analytics -> seed-db."""
     if not skip_download:
-        download()
+        download(source=None, force=False)
         try:
             download_models()
         except Exception as exc:  # embeddings are optional; the rest of the pipeline still works
             log.warning("Embedding model download failed (%s); continuing without semantic features.", exc)
     preprocess()
-    if posters:
-        try:
-            download_posters()
-        except Exception as exc:  # posters are optional; the UI falls back to generated artwork
-            log.warning("Poster download failed (%s); continuing with generated artwork.", exc)
+    build_catalog()
+    index_catalog()
     train(quick=quick, only=None)
+    analytics()
+    build_catalog()  # refresh the dataset report with the analytics summary
     seed_db()
 
 

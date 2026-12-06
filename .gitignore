@@ -14,8 +14,9 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
 
-# Local data (GroupLens license forbids redistribution)
+# Local data (dataset licences forbid or restrict redistribution; recreate with `recsys pipeline`)
 data/raw/
+data/interim/
 data/processed/
 data/*.db
 data/*.db-journal
@@ -40,4 +41,3 @@ Thumbs.db
 artifacts/logs/
 *.tsbuildinfo
 .claude/scheduled_tasks.lock
-artifacts/posters/

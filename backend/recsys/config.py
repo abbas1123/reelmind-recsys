@@ -36,7 +36,8 @@ class PathsConfig(BaseModel):
     reports_dir: Path = Path("artifacts/reports")
     embeddings_dir: Path = Path("artifacts/embeddings")
     hf_cache_dir: Path = Path("artifacts/hf_cache")
-    posters_dir: Path = Path("artifacts/posters")
+    interim_dir: Path = Path("data/interim")
+    catalog_dir: Path = Path("data/processed/catalog")
     db_path: Path = Path("data/app.db")
 
     def resolved(self, root: Path = PROJECT_ROOT) -> PathsConfig:
@@ -46,17 +47,33 @@ class PathsConfig(BaseModel):
 
 
 class DatasetConfig(BaseModel):
-    name: str = "movielens-1m"
-    enrich_with_ml32m: bool = True
-    min_tag_users: int = 2
-    max_tags_per_item: int = 25
+    """Behavioural dataset used to train and evaluate the collaborative models."""
+
+    name: str = "mooccubex"
+    feedback: Literal["implicit", "explicit"] = "implicit"
+    min_user_courses: int = 3
+    min_item_users: int = 10
+    max_users: int = 200_000
+    max_concepts_per_item: int = 40
+
+
+class SourcesConfig(BaseModel):
+    """Subset rules for the external catalogue sources (see recsys/data/sources/*)."""
+
+    openlibrary_per_subject: int = 80
+    openlibrary_descriptions: bool = True
+    openalex_per_slice: int = 100
+    openalex_recent_from: int = 2019
+    onet_min_occupations: int = 3
+    prerequisite_min_support: int = 3
+    prerequisite_max_concept_courses: int = 30
 
 
 class ValidationConfig(BaseModel):
     rating_min: int = 1
-    rating_max: int = 5
-    ts_min: str = "1995-01-01"
-    ts_max: str = "2004-01-01"
+    rating_max: int = 1
+    ts_min: str = "2015-01-01"
+    ts_max: str = "2021-01-01"
 
 
 class SplitConfig(BaseModel):
@@ -66,7 +83,7 @@ class SplitConfig(BaseModel):
 
 
 class EvaluationConfig(BaseModel):
-    relevance_threshold: float = 4
+    relevance_threshold: float = 1
     k_values: list[int] = [10, 20]
     primary_metric: str = "ndcg@10"
     bootstrap_samples: int = 1000
@@ -78,13 +95,37 @@ class EvaluationConfig(BaseModel):
 class HybridConfig(BaseModel):
     weight_step: float = 0.1
     warm_min_history: int = 5
-    genre_pref_boost: float = 0.15
+    category_pref_boost: float = 0.15
 
 
 class EmbeddingsConfig(BaseModel):
-    model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
+    model_name: str = "intfloat/multilingual-e5-small"
     device: Literal["auto", "cpu", "cuda"] = "auto"
-    batch_size: int = 128
+    batch_size: int = 64
+    max_seq_length: int = 256
+    query_prefix: str = "query: "
+    passage_prefix: str = "passage: "
+
+
+class AcademicConfig(BaseModel):
+    """Profile-aware ranking across resource types (documented heuristic weights, see docs/EVALUATION.md)."""
+
+    w_semantic: float = 0.55
+    w_interest_overlap: float = 0.15
+    w_behavior: float = 0.20
+    w_popularity: float = 0.10
+    feedback_similarity_boost: float = 0.25
+    rejected_similarity_penalty: float = 0.35
+    hours_per_course_week: float = 6.0
+    mmr_lambda: float = 0.8
+
+
+class AnalyticsConfig(BaseModel):
+    """OULAD learning-analytics model."""
+
+    early_days: int = 28
+    test_presentations: list[str] = ["2014J"]
+    val_presentations: list[str] = ["2014B"]
 
 
 class ApiConfig(BaseModel):
@@ -98,12 +139,15 @@ class Settings(BaseSettings):
     seed: int = 42
     paths: PathsConfig = PathsConfig()
     dataset: DatasetConfig = DatasetConfig()
+    sources: SourcesConfig = SourcesConfig()
     validation: ValidationConfig = ValidationConfig()
     split: SplitConfig = SplitConfig()
     evaluation: EvaluationConfig = EvaluationConfig()
     models: dict[str, dict[str, list[Any]]] = {}
     hybrid: HybridConfig = HybridConfig()
     embeddings: EmbeddingsConfig = EmbeddingsConfig()
+    academic: AcademicConfig = AcademicConfig()
+    analytics: AnalyticsConfig = AnalyticsConfig()
     api: ApiConfig = ApiConfig()
 
     @classmethod

@@ -112,9 +112,9 @@ def catalog_coverage(recs: np.ndarray, n_items: int) -> float:
     return len(np.unique(recs)) / n_items
 
 
-def intra_list_diversity(recs: np.ndarray, genre_matrix: sparse.csr_matrix) -> float:
-    """Mean pairwise genre Jaccard distance inside each list (0 = identical genres, 1 = disjoint)."""
-    g = genre_matrix.tocsr().astype(np.float64)
+def intra_list_diversity(recs: np.ndarray, category_matrix: sparse.csr_matrix) -> float:
+    """Mean pairwise category Jaccard distance inside each list (0 = identical categories, 1 = disjoint)."""
+    g = category_matrix.tocsr().astype(np.float64)
     k = recs.shape[1]
     if k < 2:
         return 0.0

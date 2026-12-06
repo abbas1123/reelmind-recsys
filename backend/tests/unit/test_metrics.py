@@ -60,9 +60,9 @@ def test_rating_errors():
 def test_beyond_accuracy():
     recs = np.array([[0, 1], [0, 2]])
     assert M.catalog_coverage(recs, 4) == pytest.approx(3 / 4)
-    genres = sparse.csr_matrix(np.array([[1, 0], [1, 0], [0, 1], [1, 1]], dtype=np.float32))
-    # list 1: identical genres -> distance 0; list 2: disjoint -> 1
-    assert M.intra_list_diversity(recs, genres) == pytest.approx(0.5)
+    categories = sparse.csr_matrix(np.array([[1, 0], [1, 0], [0, 1], [1, 1]], dtype=np.float32))
+    # list 1: identical categories -> distance 0; list 2: disjoint -> 1
+    assert M.intra_list_diversity(recs, categories) == pytest.approx(0.5)
     assert M.gini_index(np.array([[0, 0], [0, 0]]), 2) == pytest.approx(0.5)
     assert M.gini_index(np.array([[0, 1]]), 2) == pytest.approx(0.0)
     pop = np.array([99, 0, 0, 0])

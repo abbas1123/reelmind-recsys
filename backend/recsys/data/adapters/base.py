@@ -6,7 +6,7 @@ Everything downstream (validation, splitting, models, API) only sees these table
 
 Canonical ``items`` columns
     item_id:int64, domain:str, title:str, raw_title:str, year:Int64 (nullable),
-    genres:list[str], tags:list[str], text:str (document used for content features),
+    categories:list[str], tags:list[str], text:str (document used for content features),
     external_ids:dict[str, Any] (e.g. imdb/tmdb ids)
 
 Canonical ``interactions`` columns
@@ -25,7 +25,7 @@ from typing import Any
 
 import pandas as pd
 
-ITEM_COLUMNS = ["item_id", "domain", "title", "raw_title", "year", "genres", "tags", "text", "external_ids"]
+ITEM_COLUMNS = ["item_id", "domain", "title", "raw_title", "year", "categories", "tags", "text", "external_ids"]
 INTERACTION_COLUMNS = ["user_id", "item_id", "rating", "ts"]
 
 
@@ -47,12 +47,12 @@ class DatasetAdapter(ABC):
     def load(self, raw_dir: Path) -> RawDataset: ...
 
     @staticmethod
-    def build_text(title: str, year: Any, genres: list[str], tags: list[str]) -> str:
+    def build_text(title: str, year: Any, categories: list[str], tags: list[str]) -> str:
         parts = [title]
         if pd.notna(year):
             parts.append(str(int(year)))
-        if genres:
-            parts.append("Genres: " + ", ".join(genres))
+        if categories:
+            parts.append("Categories: " + ", ".join(categories))
         if tags:
             parts.append("Tags: " + ", ".join(tags))
         return ". ".join(parts) + "."

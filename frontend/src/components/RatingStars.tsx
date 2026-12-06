@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-/** Five whole-star rating (MovieLens 1M uses integers 1–5). Accessible as a radio group. */
+/** Five whole-star rating, accessible as a radio group. */
 export function RatingStars({ value, onChange, size = "md", label = "Your rating" }: {
   value: number | null;
   onChange?: (v: number) => void;
@@ -9,7 +9,7 @@ export function RatingStars({ value, onChange, size = "md", label = "Your rating
 }) {
   const [hover, setHover] = useState<number | null>(null);
   const shown = hover ?? value ?? 0;
-  const px = size === "sm" ? 16 : 24;
+  const px = size === "sm" ? 16 : 22;
   return (
     <div role="radiogroup" aria-label={label} className="inline-flex items-center gap-0.5" onMouseLeave={() => setHover(null)}>
       {[1, 2, 3, 4, 5].map((n) => (

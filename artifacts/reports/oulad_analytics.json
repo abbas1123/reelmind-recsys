@@ -1,0 +1,430 @@
+{
+  "generated_at": "2026-12-06T16:33:45+00:00",
+  "question": "Predict Fail/Withdrawn from the first 28 days of activity",
+  "dataset": {
+    "source": "OULAD",
+    "license": "CC BY 4.0 (Kuzilek et al., Scientific Data 2017)",
+    "modules": 7,
+    "presentations": [
+      "2013B",
+      "2013J",
+      "2014B",
+      "2014J"
+    ],
+    "enrolments": 32593,
+    "excluded_unregistered_before_cutoff": 5040,
+    "features": [
+      "clicks_total",
+      "clicks_before_start",
+      "clicks_week_1",
+      "clicks_week_2",
+      "clicks_week_3",
+      "clicks_week_4",
+      "clicks_forumng",
+      "clicks_homepage",
+      "clicks_oucontent",
+      "clicks_ouwiki",
+      "clicks_quiz",
+      "clicks_resource",
+      "clicks_subpage",
+      "clicks_url",
+      "active_days",
+      "distinct_resources",
+      "early_assessments_submitted",
+      "early_score_mean",
+      "early_submit_delay",
+      "early_assessments_due",
+      "missed_early_assessments",
+      "registered_days_before_start",
+      "num_of_prev_attempts",
+      "studied_credits",
+      "no_activity"
+    ],
+    "students_modelled": 27553,
+    "at_risk_share": 0.4416216020034116,
+    "split": {
+      "train": 11818,
+      "val": 6516,
+      "test": 9219,
+      "val_presentations": [
+        "2014B"
+      ],
+      "test_presentations": [
+        "2014J"
+      ]
+    }
+  },
+  "excluded_features": [
+    "gender",
+    "region",
+    "highest_education",
+    "imd_band",
+    "age_band",
+    "disability"
+  ],
+  "selected": {
+    "model": "gradient_boosting",
+    "params": {
+      "learning_rate": 0.05,
+      "max_leaf_nodes": 15
+    },
+    "rule": "highest validation ROC-AUC",
+    "threshold_rule": "max F1 on validation (model fitted on train only)"
+  },
+  "test": {
+    "roc_auc": 0.7284716516943593,
+    "pr_auc": 0.6520463792877254,
+    "brier": 0.21345316496723948,
+    "accuracy": 0.6279422930903569,
+    "precision": 0.5295163584637269,
+    "recall": 0.7916002126528442,
+    "f1": 0.6345621137864905,
+    "threshold": 0.36847579282384235,
+    "n": 9219,
+    "positive_rate": 0.40807028961926456,
+    "roc_auc_ci95": [
+      0.7171586932145582,
+      0.7397060996126131
+    ]
+  },
+  "models": {
+    "majority_baseline": {
+      "val": {
+        "roc_auc": 0.5,
+        "pr_auc": 0.48465316144874154,
+        "brier": 0.25141159982047934
+      },
+      "test": {
+        "roc_auc": 0.5,
+        "pr_auc": 0.40807028961926456
+      }
+    },
+    "logistic_regression": {
+      "grid": [
+        {
+          "params": {
+            "C": 0.01
+          },
+          "val_roc_auc": 0.7552313796210763
+        },
+        {
+          "params": {
+            "C": 0.1
+          },
+          "val_roc_auc": 0.7580501659474166
+        },
+        {
+          "params": {
+            "C": 1.0
+          },
+          "val_roc_auc": 0.7580100888636252
+        }
+      ],
+      "best_params": {
+        "C": 0.1
+      },
+      "test": {
+        "roc_auc": 0.7121266677558451,
+        "pr_auc": 0.5828246159305415,
+        "brier": 0.221292512291805,
+        "accuracy": 0.6682937411866797,
+        "precision": 0.5786065207682001,
+        "recall": 0.6887293992557151,
+        "f1": 0.628883495145631,
+        "threshold": 0.36847579282384235,
+        "n": 9219,
+        "positive_rate": 0.40807028961926456
+      }
+    },
+    "gradient_boosting": {
+      "grid": [
+        {
+          "params": {
+            "learning_rate": 0.05,
+            "max_leaf_nodes": 15
+          },
+          "val_roc_auc": 0.7608659347050949
+        },
+        {
+          "params": {
+            "learning_rate": 0.05,
+            "max_leaf_nodes": 31
+          },
+          "val_roc_auc": 0.7508118202690842
+        },
+        {
+          "params": {
+            "learning_rate": 0.1,
+            "max_leaf_nodes": 15
+          },
+          "val_roc_auc": 0.7511322011918642
+        },
+        {
+          "params": {
+            "learning_rate": 0.1,
+            "max_leaf_nodes": 31
+          },
+          "val_roc_auc": 0.7404627856458785
+        }
+      ],
+      "best_params": {
+        "learning_rate": 0.05,
+        "max_leaf_nodes": 15
+      },
+      "test": {
+        "roc_auc": 0.7284716516943593,
+        "pr_auc": 0.6520463792877254,
+        "brier": 0.21345316496723948,
+        "accuracy": 0.6279422930903569,
+        "precision": 0.5295163584637269,
+        "recall": 0.7916002126528442,
+        "f1": 0.6345621137864905,
+        "threshold": 0.36847579282384235,
+        "n": 9219,
+        "positive_rate": 0.40807028961926456
+      }
+    }
+  },
+  "permutation_importance_test": [
+    {
+      "feature": "early_score_mean",
+      "auc_drop": 0.09232713212777444
+    },
+    {
+      "feature": "missed_early_assessments",
+      "auc_drop": 0.04257315202311005
+    },
+    {
+      "feature": "early_assessments_submitted",
+      "auc_drop": 0.03443687669983202
+    },
+    {
+      "feature": "early_submit_delay",
+      "auc_drop": 0.020119659603470775
+    },
+    {
+      "feature": "active_days",
+      "auc_drop": 0.01688561784623819
+    },
+    {
+      "feature": "clicks_week_4",
+      "auc_drop": 0.013472158776114096
+    },
+    {
+      "feature": "num_of_prev_attempts",
+      "auc_drop": 0.007700292178461199
+    },
+    {
+      "feature": "clicks_oucontent",
+      "auc_drop": 0.006125313784235642
+    },
+    {
+      "feature": "clicks_week_2",
+      "auc_drop": 0.004861939807398463
+    },
+    {
+      "feature": "clicks_week_3",
+      "auc_drop": 0.0039147442130573525
+    },
+    {
+      "feature": "clicks_quiz",
+      "auc_drop": 0.0031010947607688966
+    },
+    {
+      "feature": "clicks_subpage",
+      "auc_drop": 0.002956164852521992
+    }
+  ],
+  "fairness_audit_test": {
+    "gender": [
+      {
+        "group": "F",
+        "n": 3876,
+        "at_risk_rate": 0.3849329205366357,
+        "flagged_rate": 0.6204850361197111,
+        "recall": 0.7660857908847185,
+        "false_positive_rate": 0.5293624161073825
+      },
+      {
+        "group": "M",
+        "n": 5343,
+        "at_risk_rate": 0.4248549504023957,
+        "flagged_rate": 0.6024705221785513,
+        "recall": 0.8083700440528634,
+        "false_positive_rate": 0.450374227139603
+      }
+    ],
+    "age_band": [
+      {
+        "group": "0-35",
+        "n": 6314,
+        "at_risk_rate": 0.4223946784922395,
+        "flagged_rate": 0.6357301235350016,
+        "recall": 0.8065241844769404,
+        "false_positive_rate": 0.5108308198519331
+      },
+      {
+        "group": "35-55",
+        "n": 2818,
+        "at_risk_rate": 0.37757274662881474,
+        "flagged_rate": 0.5589070262597587,
+        "recall": 0.7575187969924813,
+        "false_positive_rate": 0.43842645381984036
+      }
+    ],
+    "disability": [
+      {
+        "group": "N",
+        "n": 8362,
+        "at_risk_rate": 0.39571872757713467,
+        "flagged_rate": 0.6052379813441761,
+        "recall": 0.7899667573284981,
+        "false_positive_rate": 0.484266772214526
+      },
+      {
+        "group": "Y",
+        "n": 857,
+        "at_risk_rate": 0.5285880980163361,
+        "flagged_rate": 0.6569428238039673,
+        "recall": 0.8035320088300221,
+        "false_positive_rate": 0.49257425742574257
+      }
+    ],
+    "imd_band": [
+      {
+        "group": "0-10%",
+        "n": 820,
+        "at_risk_rate": 0.4926829268292683,
+        "flagged_rate": 0.6317073170731707,
+        "recall": 0.7747524752475248,
+        "false_positive_rate": 0.49278846153846156
+      },
+      {
+        "group": "10-20",
+        "n": 912,
+        "at_risk_rate": 0.4758771929824561,
+        "flagged_rate": 0.6425438596491229,
+        "recall": 0.8271889400921659,
+        "false_positive_rate": 0.47489539748953974
+      },
+      {
+        "group": "20-30%",
+        "n": 974,
+        "at_risk_rate": 0.459958932238193,
+        "flagged_rate": 0.6190965092402464,
+        "recall": 0.7946428571428571,
+        "false_positive_rate": 0.4695817490494297
+      },
+      {
+        "group": "30-40%",
+        "n": 982,
+        "at_risk_rate": 0.4164969450101833,
+        "flagged_rate": 0.6364562118126272,
+        "recall": 0.8019559902200489,
+        "false_positive_rate": 0.518324607329843
+      },
+      {
+        "group": "40-50%",
+        "n": 925,
+        "at_risk_rate": 0.4097297297297297,
+        "flagged_rate": 0.625945945945946,
+        "recall": 0.7889182058047494,
+        "false_positive_rate": 0.5128205128205128
+      },
+      {
+        "group": "50-60%",
+        "n": 922,
+        "at_risk_rate": 0.40455531453362253,
+        "flagged_rate": 0.6171366594360087,
+        "recall": 0.7774798927613941,
+        "false_positive_rate": 0.5081967213114754
+      },
+      {
+        "group": "60-70%",
+        "n": 887,
+        "at_risk_rate": 0.3765501691093574,
+        "flagged_rate": 0.5862457722660653,
+        "recall": 0.7724550898203593,
+        "false_positive_rate": 0.47377938517179025
+      },
+      {
+        "group": "70-80%",
+        "n": 873,
+        "at_risk_rate": 0.38946162657502864,
+        "flagged_rate": 0.5933562428407789,
+        "recall": 0.8058823529411765,
+        "false_positive_rate": 0.45778611632270166
+      },
+      {
+        "group": "80-90%",
+        "n": 811,
+        "at_risk_rate": 0.35511713933415534,
+        "flagged_rate": 0.6189889025893958,
+        "recall": 0.8020833333333334,
+        "false_positive_rate": 0.5181644359464627
+      },
+      {
+        "group": "90-100%",
+        "n": 747,
+        "at_risk_rate": 0.3319946452476573,
+        "flagged_rate": 0.5649263721552878,
+        "recall": 0.7903225806451613,
+        "false_positive_rate": 0.4529058116232465
+      },
+      {
+        "group": "nan",
+        "n": 366,
+        "at_risk_rate": 0.28688524590163933,
+        "flagged_rate": 0.4972677595628415,
+        "recall": 0.7047619047619048,
+        "false_positive_rate": 0.41379310344827586
+      }
+    ]
+  },
+  "insights": {
+    "at_risk_by_activity_quartile": [
+      {
+        "quartile": "Q1 (lowest)",
+        "students": 6889,
+        "at_risk_rate": 0.6246189577587459,
+        "median_clicks": 41.0
+      },
+      {
+        "quartile": "Q2",
+        "students": 6888,
+        "at_risk_rate": 0.484465737514518,
+        "median_clicks": 149.0
+      },
+      {
+        "quartile": "Q3",
+        "students": 6888,
+        "at_risk_rate": 0.3863240418118467,
+        "median_clicks": 318.0
+      },
+      {
+        "quartile": "Q4 (highest)",
+        "students": 6888,
+        "at_risk_rate": 0.27105110336817656,
+        "median_clicks": 724.0
+      }
+    ],
+    "at_risk_by_early_assessments_submitted": [
+      {
+        "submitted": 0,
+        "students": 7532,
+        "at_risk_rate": 0.5446096654275093
+      },
+      {
+        "submitted": 1,
+        "students": 19127,
+        "at_risk_rate": 0.40048099545145605
+      },
+      {
+        "submitted": 2,
+        "students": 894,
+        "at_risk_rate": 0.4541387024608501
+      }
+    ]
+  },
+  "limitations": "Seven modules of one UK distance-learning university (2013-2014). Correlational evidence; not applied to individual app users."
+}

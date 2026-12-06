@@ -1,139 +1,94 @@
-import { Tabs } from "@heroui/react";
 import { useQuery } from "@tanstack/react-query";
-import { Eye, Heart, HeartOff, Search, Star } from "lucide-react";
+import { Pencil } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router";
 import { api } from "../api/client";
-import type { InteractionRow } from "../api/types";
+import type { FeedbackStatus } from "../api/types";
 import { avatarGradient, initials } from "../components/AppShell";
-import { ErrorAlert } from "../components/Feedback";
-import { MovieCard } from "../components/MovieCard";
-import { MovieGrid } from "../components/MovieRow";
-import { Poster } from "../components/Poster";
-import { RatingStars } from "../components/RatingStars";
+import { Segmented } from "../components/Controls";
+import { CenterSpinner, ErrorAlert } from "../components/Feedback";
+import { ResourceGrid } from "../components/ResourceCard";
+import { careerTitle, langName, STATUS_LABEL } from "../lib/resource";
 import { useProfile } from "../state/profile";
 
-const tabClass =
-  "h-10 rounded-full px-5 text-sm font-semibold text-text-3 data-[selected]:text-black data-[hovered]:text-text data-[selected]:data-[hovered]:text-black";
+type Filter = FeedbackStatus | "rated" | "all";
 
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="rounded-3xl bg-surface-1 p-10 text-center text-text-2 ring-1 ring-line">{children}</p>;
-}
-
-function HistoryIcon({ row }: { row: InteractionRow }) {
-  const cls = "size-4";
-  if (row.kind === "rate") return <Star className={`${cls} fill-gold text-gold`} aria-hidden />;
-  if (row.kind === "favorite") return row.value ? <Heart className={`${cls} fill-brand text-brand`} aria-hidden /> : <HeartOff className={cls} aria-hidden />;
-  if (row.kind === "search") return <Search className={cls} aria-hidden />;
-  return <Eye className={cls} aria-hidden />;
+function Row({ k, v }: { k: string; v: string | undefined | null }) {
+  if (!v) return null;
+  return (
+    <div className="contents">
+      <dt className="text-xs font-semibold uppercase tracking-wider text-text-3">{k}</dt>
+      <dd className="text-sm text-text-2">{v}</dd>
+    </div>
+  );
 }
 
 export default function MePage() {
   const { profileId, profile } = useProfile();
-  // Always refetch on open: views, searches and onboarding ratings are logged elsewhere without invalidating these.
-  const ratings = useQuery({ queryKey: ["ratings", profileId], queryFn: () => api.ratings(profileId!), staleTime: 0 });
-  const favorites = useQuery({ queryKey: ["favorites", profileId], queryFn: () => api.favorites(profileId!), staleTime: 0 });
-  const history = useQuery({ queryKey: ["history", profileId], queryFn: () => api.history(profileId!, 100), staleTime: 0 });
+  const options = useQuery({ queryKey: ["options"], queryFn: api.options, staleTime: Infinity });
+  const feedback = useQuery({ queryKey: ["feedback", profileId], queryFn: () => api.feedback(profileId!), staleTime: 0 });
+  const [filter, setFilter] = useState<Filter>("all");
+  if (!profile) return <CenterSpinner />;
+  const p = profile.profile;
+  const rows = (feedback.data ?? []).filter((f) => filter === "all" || (filter === "rated" ? f.rating !== null : f.status === filter));
+  const count = (f: Filter) => (feedback.data ?? []).filter((x) => (f === "rated" ? x.rating !== null : x.status === f)).length;
 
   return (
     <div className="flex flex-col gap-8">
       <header className="flex items-center gap-5">
-        <span
-          className="grid size-20 shrink-0 place-items-center rounded-3xl text-2xl font-extrabold text-white shadow-xl shadow-black/40 sm:size-28 sm:text-4xl"
-          style={{ background: profile ? avatarGradient(profile.id) : "var(--surface-3)" }}
-          aria-hidden
-        >
-          {profile ? initials(profile.display_name) : "?"}
+        <span className="grid size-16 place-items-center rounded-3xl text-2xl font-extrabold text-white" style={{ background: avatarGradient(profile.id) }} aria-hidden>
+          {initials(profile.display_name)}
         </span>
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-text-3">Profile</p>
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-5xl">{profile?.display_name ?? "My list"}</h1>
-          <p className="mt-1 text-sm text-text-2">
-            {favorites.data?.length ?? 0} saved · {ratings.data?.length ?? 0} rated in the app
-            {profile?.ml_user_id ? ` · plus MovieLens user #${profile.ml_user_id}'s original ratings` : ""}
-          </p>
+          <p className="text-sm font-semibold text-brand">My learning</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">{profile.display_name}</h1>
         </div>
+        <Link to="/onboarding" className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-4 py-2 text-sm font-semibold ring-1 ring-line hover:bg-surface-3">
+          <Pencil className="size-4" aria-hidden /> Edit profile
+        </Link>
       </header>
 
-      <Tabs aria-label="My activity" defaultSelectedKey="favorites">
-        <Tabs.ListContainer>
-          <Tabs.List className="w-fit gap-1 rounded-full bg-surface-2 p-1 ring-1 ring-line">
-            <Tabs.Tab id="favorites" className={tabClass}>
-              Saved ({favorites.data?.length ?? 0})
-              <Tabs.Indicator className="rounded-full bg-white" />
-            </Tabs.Tab>
-            <Tabs.Tab id="ratings" className={tabClass}>
-              Ratings ({ratings.data?.length ?? 0})
-              <Tabs.Indicator className="rounded-full bg-white" />
-            </Tabs.Tab>
-            <Tabs.Tab id="history" className={tabClass}>
-              History
-              <Tabs.Indicator className="rounded-full bg-white" />
-            </Tabs.Tab>
-          </Tabs.List>
-        </Tabs.ListContainer>
+      <section className="rounded-3xl bg-surface-1 p-5 ring-1 ring-line sm:p-6" aria-label="Profile">
+        <dl className="grid gap-x-6 gap-y-2.5 sm:grid-cols-[200px_1fr]">
+          <Row k="University" v={p.university} />
+          <Row k="Faculty / department" v={[p.faculty, p.department].filter(Boolean).join(" · ")} />
+          <Row k="Programme" v={[p.degree_program, p.academic_year ? `year ${p.academic_year}` : null, p.semester ? `semester ${p.semester}` : null].filter(Boolean).join(" · ")} />
+          <Row k="Completed courses" v={p.completed_courses?.join(", ")} />
+          <Row k="Current courses" v={p.current_courses?.join(", ")} />
+          <Row k="Interests" v={[...(p.academic_interests ?? []), ...(p.interests ?? [])].join(", ")} />
+          <Row k="Skills" v={p.skills_have?.map((s) => `${s.name}${s.level ? ` (${s.level}/5)` : ""}`).join(", ")} />
+          <Row k="Wants to learn" v={p.skills_want?.join(", ")} />
+          <Row k="Career goals" v={p.career_goals?.map((g) => careerTitle(g, options.data?.careers)).join(", ")} />
+          <Row k="Preferences" v={[p.languages?.map(langName).join("/"), p.weekly_hours ? `${p.weekly_hours} h/week` : null, p.preferred_level].filter(Boolean).join(" · ")} />
+        </dl>
+      </section>
 
-        <Tabs.Panel id="favorites" className="pt-8">
-          {favorites.error && <ErrorAlert error={favorites.error} />}
-          {favorites.data?.length === 0 && <Empty>Nothing saved yet. Open any film and tap “Add to my list”.</Empty>}
-          <div data-testid="favorites-grid">
-            <MovieGrid items={favorites.data?.map((f) => ({ item: f.item }))} loading={favorites.isLoading} />
-          </div>
-        </Tabs.Panel>
-
-        <Tabs.Panel id="ratings" className="pt-8">
-          {ratings.error && <ErrorAlert error={ratings.error} />}
-          {ratings.data?.length === 0 && <Empty>No ratings yet.</Empty>}
-          {ratings.isLoading ? (
-            <MovieGrid items={undefined} loading />
-          ) : (
-            <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {ratings.data?.map((r) => (
-                <MovieCard key={r.item.id} item={r.item} extra={<div className="mt-1.5"><RatingStars size="sm" value={r.rating} label={`Your rating for ${r.item.title}`} /></div>} />
-              ))}
-            </div>
-          )}
-        </Tabs.Panel>
-
-        <Tabs.Panel id="history" className="pt-6">
-          {history.error && <ErrorAlert error={history.error} />}
-          {history.data?.length === 0 && <Empty>No activity yet.</Empty>}
-          <ul className="flex flex-col gap-2">
-            {history.data?.map((h) => (
-              <li key={h.id} className="flex items-center gap-4 rounded-2xl bg-surface-1 p-3 ring-1 ring-line">
-                {h.item ? (
-                  <Link to={`/movie/${h.item.id}`} className="aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-md" tabIndex={-1} aria-hidden>
-                    <Poster item={h.item} />
-                  </Link>
-                ) : (
-                  <span className="grid aspect-[2/3] w-10 shrink-0 place-items-center rounded-md bg-surface-3" aria-hidden>
-                    <Search className="size-4 text-text-3" />
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-sm font-semibold">
-                    <HistoryIcon row={h} />
-                    <span className="uppercase tracking-wide text-text-3">
-                      {h.kind}
-                      {h.kind === "rate" && h.value !== null && ` ${h.value}★`}
-                      {h.kind === "favorite" && (h.value ? " +" : " −")}
-                    </span>
-                  </p>
-                  {h.item ? (
-                    <Link className="block truncate font-semibold hover:text-brand" to={`/movie/${h.item.id}`}>
-                      {h.item.title}
-                    </Link>
-                  ) : (
-                    <span className="block truncate text-text-2">“{h.query}”</span>
-                  )}
-                </div>
-                <time className="shrink-0 text-xs text-text-3 tabular" dateTime={h.created_at}>
-                  {new Date(h.created_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}
-                </time>
-              </li>
-            ))}
-          </ul>
-        </Tabs.Panel>
-      </Tabs>
+      <section className="flex flex-col gap-4" aria-label="Feedback">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-bold tracking-tight">Your feedback</h2>
+          <Segmented
+            label="Filter feedback"
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: `All ${feedback.data?.length ?? 0}` },
+              ...(["accepted", "saved", "completed", "rejected"] as FeedbackStatus[]).map((s) => ({ value: s, label: `${STATUS_LABEL[s]} ${count(s)}` })),
+              { value: "rated", label: `Rated ${count("rated")}` },
+            ]}
+          />
+        </div>
+        {feedback.isLoading && <CenterSpinner />}
+        {feedback.error && <ErrorAlert error={feedback.error} />}
+        {feedback.data && rows.length === 0 && (
+          <p className="rounded-3xl bg-surface-1 p-10 text-center text-text-2 ring-1 ring-line">
+            Nothing here yet. Mark recommendations as interested, saved, completed or not for me — the next ranking uses it.
+          </p>
+        )}
+        {rows.length > 0 && (
+          <ResourceGrid items={rows.map((f) => ({ resource: f.resource, score: 0, reasons: [`Updated ${new Date(f.updated_at).toLocaleString("en-GB")}`], signals: {}, skill_match: null }))} />
+        )}
+      </section>
     </div>
   );
 }

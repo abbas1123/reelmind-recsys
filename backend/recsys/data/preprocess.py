@@ -38,11 +38,17 @@ def run_preprocess(settings: Settings) -> dict[str, Any]:
     p.processed_dir.mkdir(parents=True, exist_ok=True)
     p.reports_dir.mkdir(parents=True, exist_ok=True)
 
+    ds = settings.dataset
     adapter = get_adapter(
-        settings.dataset.name,
-        enrich=settings.dataset.enrich_with_ml32m,
-        min_tag_users=settings.dataset.min_tag_users,
-        max_tags_per_item=settings.dataset.max_tags_per_item,
+        ds.name,
+        interim_dir=p.interim_dir,
+        seed=settings.seed,
+        min_user_courses=ds.min_user_courses,
+        min_item_users=ds.min_item_users,
+        max_users=ds.max_users,
+        max_concepts_per_item=ds.max_concepts_per_item,
+        ts_min=settings.validation.ts_min,
+        ts_max=settings.validation.ts_max,
     )
     log.info("Loading raw dataset with adapter '%s'", adapter.name)
     raw = adapter.load(p.raw_dir)
@@ -96,8 +102,8 @@ def run_preprocess(settings: Settings) -> dict[str, Any]:
         "domain": adapter.domain,
         "adapter_info": raw.info,
         "raw_md5": {
-            "ml-1m.zip": _file_md5(p.raw_dir / "ml-1m.zip"),
-            "ml-32m.zip": _file_md5(p.raw_dir / "ml-32m.zip") if settings.dataset.enrich_with_ml32m else None,
+            "course.json": _file_md5(p.raw_dir / "mooccubex" / "entities" / "course.json"),
+            "user.json": _file_md5(p.raw_dir / "mooccubex" / "entities" / "user.json"),
         },
         "config_fingerprint": settings.fingerprint("dataset", "validation", "split"),
         "seed": settings.seed,

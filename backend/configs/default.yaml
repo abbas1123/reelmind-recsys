@@ -1,35 +1,48 @@
-# Central configuration for the recommendation pipeline.
+# Central configuration of the Academic & Career Recommendation System.
 # Paths are relative to the project root (the folder that contains `backend/`).
-# Any value can be overridden with environment variables, e.g. RECSYS_SEED=7.
+# Any value can be overridden with environment variables, e.g. RECSYS_SEED=7 or
+# RECSYS_DATASET__MAX_USERS=50000.
 
 seed: 42
 
 paths:
   data_dir: data
   raw_dir: data/raw
+  interim_dir: data/interim
   processed_dir: data/processed
+  catalog_dir: data/processed/catalog
   artifacts_dir: artifacts
   models_dir: artifacts/models
   reports_dir: artifacts/reports
   embeddings_dir: artifacts/embeddings
   hf_cache_dir: artifacts/hf_cache
-  posters_dir: artifacts/posters
   db_path: data/app.db
 
+# Behavioural dataset for the collaborative models: MOOCCubeX Student -> Course enrolments.
 dataset:
-  name: movielens-1m
-  # Content enrichment: user tags + external ids from MovieLens 32M (links.csv, tags.csv, movies.csv).
-  enrich_with_ml32m: true
-  # Tags used by fewer than this many distinct ml-32m users for a movie are dropped (noise filter).
-  min_tag_users: 2
-  max_tags_per_item: 25
+  name: mooccubex
+  feedback: implicit            # an enrolment = 1; it is NOT a rating and NOT proof of liking/completion
+  min_user_courses: 3           # k-core: students need >= 3 enrolments (history + something to predict)
+  min_item_users: 10            # k-core: courses need >= 10 students in the subset
+  max_users: 100000             # deterministic seeded-hash sample of students (laptop-sized subset)
+  max_concepts_per_item: 40
+
+# Subset rules of the external catalogue sources (recorded in each _fetch_manifest.json).
+sources:
+  openlibrary_per_subject: 80
+  openlibrary_descriptions: true
+  openalex_per_slice: 100
+  openalex_recent_from: 2019
+  onet_min_occupations: 3
+  prerequisite_min_support: 3
+  prerequisite_max_concept_courses: 30
 
 validation:
-  rating_min: 1
-  rating_max: 5
-  # MovieLens 1M was collected 2000-2003; anything outside this window is treated as invalid.
-  ts_min: "1995-01-01"
-  ts_max: "2004-01-01"
+  rating_min: 1                 # implicit feedback: every kept interaction has value 1
+  rating_max: 1
+  # MOOCCubeX enrolment records outside this window are treated as invalid (see EDA report).
+  ts_min: "2015-01-01"
+  ts_max: "2021-01-01"
 
 split:
   # global_temporal: one time cut for everybody (no future leakage across users).
@@ -39,62 +52,70 @@ split:
   test_fraction: 0.10
 
 evaluation:
-  relevance_threshold: 4      # a held-out rating >= 4 counts as relevant
+  relevance_threshold: 1        # every held-out enrolment is relevant
   k_values: [10, 20]
   primary_metric: ndcg@10
   bootstrap_samples: 1000
-  light_user_max_train: 20     # segment boundary for "light" vs "heavy" users
-  cold_start_reveal: [1, 3, 5] # history sizes revealed for simulated cold users
+  light_user_max_train: 5       # segment boundary for "light" vs "heavy" students
+  cold_start_reveal: [1, 3]     # history sizes revealed for simulated new students
   eval_batch_size: 1024
 
 # Hyper-parameter grids searched on the validation split (primary metric above).
-# Grids were widened twice where the best validation value sat on a grid edge
-# (the test split is never used for these decisions).
+# Explicit-rating models (bias_baseline, biased_mf) are skipped automatically for implicit feedback.
 models:
   popularity:
-    # Recency half-life measured in interactions (0 = all-time counts); see models/popularity.py.
-    half_life_events: [0, 2500, 5000, 10000, 25000, 50000, 100000]
+    half_life_events: [0, 25000, 100000, 400000]
   user_knn:
-    k: [400, 800, 1600, 3200, 0]       # 0 = every training user
+    k: [100, 400, 1600]
   item_knn:
-    k: [400, 800, 1600]
-    shrink: [50, 200, 500, 1000]
+    k: [50, 200, 800]
+    shrink: [10, 100]
   pure_svd:
-    factors: [2, 4, 8, 16, 32]
+    factors: [16, 32, 64, 128]
   ials:
-    factors: [16, 32, 64]
-    reg: [100.0, 200.0, 500.0, 1000.0]
-    alpha: [2.0, 5.0]
-    iterations: [15]
+    factors: [64, 128]
+    reg: [10.0, 50.0]
+    alpha: [10.0, 40.0]
+    iterations: [10]
   ease:
-    lambda_: [1000, 2000, 4000, 8000, 16000, 32000]
-  # Explicit-rating models are selected by validation RMSE (see training/train.py).
-  bias_baseline:
-    reg_item: [2, 5, 10, 25]
-    reg_user: [5, 10, 25]
-  biased_mf:
-    factors: [32, 64, 128]
-    reg: [0.02, 0.05, 0.1]
-    iterations: [12]
+    lambda_: [50, 200, 500, 1000, 2000]
   content_tfidf:
-    k: [10, 25, 50, 100]
-    weighting: [binary, centered]
+    k: [25, 100, 400]
+    weighting: [binary]
   content_embedding:
-    k: [200, 400, 800, 0]
-    weighting: [binary, centered]
+    k: [25, 100, 400]
+    weighting: [binary]
 
 hybrid:
-  # Weight grid (step) for w_cf + w_cb + w_pop = 1, searched on validation.
   weight_step: 0.1
-  # History-length buckets: 0 -> onboarding cold start, [1, warm_min) -> light, >= warm_min -> warm.
-  warm_min_history: 5
-  # Untuned UI heuristic: additive boost for onboarding genres when history is short.
-  genre_pref_boost: 0.15
+  warm_min_history: 3
+  category_pref_boost: 0.15
 
 embeddings:
-  model_name: sentence-transformers/all-MiniLM-L6-v2
+  # Multilingual: MOOCCubeX is Chinese, the other sources English, users may write in other languages.
+  model_name: intfloat/multilingual-e5-small
   device: auto                 # auto | cpu | cuda
-  batch_size: 128
+  batch_size: 64
+  max_seq_length: 256
+  query_prefix: "query: "
+  passage_prefix: "passage: "
+
+# Profile-aware ranking across resource types. Weights are a documented heuristic (there is no
+# held-out ground truth linking free-text student profiles to books/papers/careers); see docs/EVALUATION.md.
+academic:
+  w_semantic: 0.55
+  w_interest_overlap: 0.15
+  w_behavior: 0.20
+  w_popularity: 0.10
+  feedback_similarity_boost: 0.25
+  rejected_similarity_penalty: 0.35
+  hours_per_course_week: 6.0
+  mmr_lambda: 0.8
+
+analytics:
+  early_days: 28
+  val_presentations: ["2014B"]
+  test_presentations: ["2014J"]
 
 api:
   cors_origins: ["http://localhost:5173", "http://127.0.0.1:5173"]
