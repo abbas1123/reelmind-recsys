@@ -64,11 +64,13 @@ def build_roadmap(rec: AcademicRecommender, profile: Profile, career: str | None
     chosen: dict[str, dict[str, Any]] = {}
     books: list[dict[str, Any]] = []
     for prio, t in enumerate(targets):
-        for r in rec.resources_for_skill(t["name"], profile, k=2, types=course_types, strict_language=True):
+        for rank, r in enumerate(rec.resources_for_skill(t["name"], profile, k=2, types=course_types,
+                                                          strict_language=True)):
             entry = chosen.setdefault(r["resource_id"], {"resource_id": r["resource_id"], "covers": [],
-                                                         "priority": prio, "reasons": r["reasons"]})
+                                                         "priority": prio, "rank": rank, "reasons": r["reasons"]})
             entry["covers"].append(t["name"])
             entry["priority"] = min(entry["priority"], prio)
+            entry["rank"] = min(entry["rank"], rank)
         for r in rec.resources_for_skill(t["name"], profile, k=1, types=("book",), strict_language=True):
             if all(b["resource_id"] != r["resource_id"] for b in books):
                 books.append({"resource_id": r["resource_id"], "covers": [t["name"]], "reasons": r["reasons"]})
@@ -78,7 +80,7 @@ def build_roadmap(rec: AcademicRecommender, profile: Profile, career: str | None
             continue
         if row["resource_type"] in COURSE_TYPES and r["resource_id"] not in chosen:
             chosen[r["resource_id"]] = {"resource_id": r["resource_id"], "covers": [], "priority": len(targets),
-                                        "reasons": r["reasons"]}
+                                        "rank": 2, "reasons": r["reasons"]}
 
     # The same course can exist twice (e.g. two OCW runs of one subject): keep the first by priority.
     seen_titles: dict[str, str] = {}
@@ -90,7 +92,8 @@ def build_roadmap(rec: AcademicRecommender, profile: Profile, career: str | None
         else:
             seen_titles[title] = rid
 
-    # Ordering: prerequisite edges among chosen MOOCCubeX courses, then level, then priority.
+    # Ordering: prerequisite edges among chosen MOOCCubeX courses, then breadth (every target's best course
+    # before any target's second course), then level, then priority.
     ids = list(chosen)
     src = {rid: rec.row(rid)["source_id"] for rid in ids if rec.row(rid)["source"] == "mooccubex"}
     before: dict[str, set[str]] = {rid: set() for rid in ids}
@@ -104,7 +107,7 @@ def build_roadmap(rec: AcademicRecommender, profile: Profile, career: str | None
     ordered: list[str] = []
     while remaining:
         ready = [r for r in remaining if not (before[r] & remaining)] or list(remaining)  # break cycles
-        ready.sort(key=lambda r: (_level_rank(rec.row(r)["level"]), chosen[r]["priority"], r))
+        ready.sort(key=lambda r: (chosen[r]["rank"], _level_rank(rec.row(r)["level"]), chosen[r]["priority"], r))
         ordered.append(ready[0])
         remaining.remove(ready[0])
 

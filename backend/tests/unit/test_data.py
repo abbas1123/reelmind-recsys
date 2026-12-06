@@ -127,6 +127,17 @@ def test_technology_detection_in_english_and_chinese():
     assert "Oracle Java" not in detect_technologies("JavaScript basics")
     assert "C++" in detect_technologies("C++程序设计")
     assert detect_technologies("Introduction to poetry") == []
+    # Ordinary words that are also product names must not count as the technology.
+    for text in ("organizations that excel at strategy", "Jonathan Swift's Gulliver's Travels",
+                 "swift technological change", "spark-ignition engines", "to spark new interests",
+                 "Prof. Douglas Dockery", "code is at https://github.com/org/repo", "how to react to students",
+                 "Young tableaux", "available at https://git.io/abc"):
+        assert detect_technologies(text) == [], text
+    assert "Apache Spark" in detect_technologies("Machine Learning with Spark and Python")
+    assert "Apache Spark" in detect_technologies("Apache Spark: a unified engine")
+    assert "Apache Spark" in detect_technologies("data lake、hdinsight、spark 等等")
+    assert "Microsoft Excel" in detect_technologies("Excel models for finance")
+    assert "GitHub" in detect_technologies("collaborative development using GitHub")
 
 
 def test_university_template_has_headers_only(tmp_path):

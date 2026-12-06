@@ -153,6 +153,8 @@ export interface SkillGap {
   title: string;
   required: GapItem[];
   coverage: number;
+  /** false when O*NET has technologies but no skill/knowledge ratings for the occupation */
+  skills_rated: boolean;
   basis: string;
   career_resource: Resource;
 }

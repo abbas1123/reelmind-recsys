@@ -133,7 +133,14 @@ export default function CareersPage() {
                   </div>
                   <span className="text-sm font-bold tabular">{Math.round(gap.data.coverage * 100)}% covered</span>
                 </div>
-                <p className="text-xs text-text-3">{gap.data.basis}. Add skills in your profile to update this.</p>
+                {gap.data.skills_rated ? (
+                  <p className="text-xs text-text-3">{gap.data.basis}. Add skills in your profile to update this.</p>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-line-strong px-3 py-2 text-xs text-text-2" data-testid="no-skill-ratings">
+                    O*NET publishes no skill or knowledge ratings for this occupation yet, so the gap and the roadmap
+                    cover its technologies only.
+                  </p>
+                )}
                 <Link to={`/roadmap?career=${encodeURIComponent(gap.data.career)}`} className="self-start text-sm font-semibold text-brand hover:underline">
                   Turn this into a semester roadmap →
                 </Link>

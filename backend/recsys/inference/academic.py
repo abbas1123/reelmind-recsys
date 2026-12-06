@@ -439,10 +439,15 @@ class AcademicRecommender:
                          "have": _norm(r.element) in have, "your_level": levels.get(_norm(r.element))})
         rows = rows[:top]
         n_have = sum(1 for r in rows if r["have"])
+        basis = ("O*NET importance (1-5) >= 3.0 for skills/knowledge; technologies listed by O*NET "
+                 "for the occupation (Hot Technology first)")
+        # Some O*NET occupations (e.g. newer SOC codes) have technology lists but no skill/knowledge ratings.
+        skills_rated = bool((req["kind"] != "technology").any())
+        if not skills_rated:
+            basis = "O*NET has no skill/knowledge ratings for this occupation, so only its technologies are listed"
         return {"career": career_rid, "title": self.row(career_rid)["title"], "required": rows,
-                "coverage": round(n_have / len(rows), 3) if rows else 0.0,
-                "basis": "O*NET importance (1-5) >= 3.0 for skills/knowledge; technologies listed by O*NET "
-                         "for the occupation (Hot Technology first)"}
+                "coverage": round(n_have / len(rows), 3) if rows else 0.0, "skills_rated": skills_rated,
+                "basis": basis}
 
     def resources_for_skill(self, skill: str, profile: Profile, k: int = 5,
                             types: tuple[str, ...] = (*COURSE_TYPES, "book"),
@@ -468,12 +473,18 @@ class AcademicRecommender:
         score = 0.6 * _minmax(np.where(cand, sem, -np.inf)) + 0.3 * tagged + 0.1 * self.pop_scaled
         score = score + self._preference_boosts(profile)
         score[~cand] = -np.inf
-        top = np.argsort(-score, kind="stable")[:k]
+        top = np.argsort(-score, kind="stable")[: k * 4]
         out = []
+        seen_titles: set[str] = set()
         for i in top:
-            if not np.isfinite(score[i]):
-                continue
+            if len(out) == k or not np.isfinite(score[i]):
+                break
             r = self.catalog.iloc[i]
+            # The same course/book can exist twice (another run or edition): list one of them.
+            title = _norm(r["title"])
+            if title in seen_titles:
+                continue
+            seen_titles.add(title)
             why = [f"Mentions {', '.join(sorted(tech & set(r['technologies'])))}"] if tagged[i] else []
             why.append(f"Semantically related to “{skill}”")
             out.append({"resource_id": r["resource_id"], "score": round(float(score[i]), 4), "reasons": why})

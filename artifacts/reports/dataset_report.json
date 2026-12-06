@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-06T16:34:00+00:00",
+  "generated_at": "2026-12-06T17:05:31+00:00",
   "n_resources": 14476,
   "by_type": {
     "paper": 3896,
@@ -39,7 +39,7 @@
             "url": 0,
             "license": 0,
             "popularity": 0,
-            "technologies": 2511
+            "technologies": 2519
           },
           "languages": {
             "en": 2587
@@ -271,7 +271,7 @@
             "url": 0,
             "license": 0,
             "popularity": 0,
-            "technologies": 3654
+            "technologies": 3716
           },
           "languages": {
             "en": 3841,
@@ -351,7 +351,7 @@
             "url": 0,
             "license": 0,
             "popularity": 0,
-            "technologies": 1520
+            "technologies": 1523
           },
           "languages": {
             "en": 1862,
@@ -451,7 +451,7 @@
     }
   },
   "derived": {
-    "technologies_tagged": 822,
+    "technologies_tagged": 749,
     "technology_rule_count": 44,
     "prerequisite_edges": 1163,
     "onet_requirements_rows": 93636

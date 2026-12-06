@@ -135,3 +135,28 @@ def test_roadmap_capacity_and_prerequisite_order(rec):
     if "c:py" in order and "c:ml" in order:
         assert order.index("c:py") < order.index("c:ml")
     assert all(len(s["courses"]) <= 2 for s in plan["semesters"])
+
+
+def test_resources_for_skill_lists_each_title_once(rec):
+    # A second run of the same course (same title, other id) must not fill a second slot.
+    dup = rec.catalog[rec.catalog["resource_id"] == "c:py"].assign(resource_id="c:py2", source_id="C_9")
+    cat = pd.concat([rec.catalog, dup], ignore_index=True)
+    vec = TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4))
+    matrix = vec.fit_transform(cat["text"]).astype(np.float32).tocsr()
+    rec2 = AcademicRecommender(rec.settings, cat, None, rec.requirements, rec.prereq, None, vec, matrix)
+    out = rec2.resources_for_skill("Python", Profile(), k=3, types=("mooc_course",))
+    titles = [rec2.row(r["resource_id"])["title"] for r in out]
+    assert "Python programming basics" in titles
+    assert len(titles) == len(set(titles))
+
+
+def test_skill_gap_flags_occupation_without_skill_ratings(rec):
+    gap = rec.skill_gap(Profile(), "onet:ds")
+    assert gap["skills_rated"] is True
+    tech_only = rec.requirements[rec.requirements["kind"] == "technology"].assign(soc_code="27-3043.00")
+    rec2 = AcademicRecommender(rec.settings, rec.catalog, None, pd.concat([rec.requirements, tech_only]),
+                               rec.prereq, None, rec.tfidf, rec.tfidf_matrix)
+    gap2 = rec2.skill_gap(Profile(), "onet:poet")
+    assert gap2["skills_rated"] is False
+    assert all(r["kind"] == "technology" for r in gap2["required"])
+    assert "no skill/knowledge ratings" in gap2["basis"]

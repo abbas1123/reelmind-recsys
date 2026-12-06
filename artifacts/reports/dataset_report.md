@@ -33,7 +33,7 @@ Lisenziya: CC BY-NC-SA 4.0 (MIT OpenCourseWare)
 | url | 0 (0%) |
 | license | 0 (0%) |
 | popularity | 0 (0%) |
-| technologies | 2,511 (97%) |
+| technologies | 2,519 (97%) |
 
 Yükləmə/seçim qaydaları:
 
@@ -178,7 +178,7 @@ Lisenziya: CC0 1.0 (OpenAlex metadata); full text under each paper's own licence
 | url | 0 (0%) |
 | license | 0 (0%) |
 | popularity | 0 (0%) |
-| technologies | 3,654 (94%) |
+| technologies | 3,716 (95%) |
 
 Yükləmə/seçim qaydaları:
 
@@ -235,7 +235,7 @@ Lisenziya: CC0 1.0 (Open Library metadata)
 | url | 0 (0%) |
 | license | 0 (0%) |
 | popularity | 0 (0%) |
-| technologies | 1,520 (80%) |
+| technologies | 1,523 (80%) |
 
 Yükləmə/seçim qaydaları:
 
@@ -368,7 +368,7 @@ Filtrləmə addımları: bax `artifacts/reports/eda.md`.
 
 ## Layihənin hesabladığı sahələr
 
-- `technologies`: 822 resursda 44 açar söz qaydasından biri tapılıb (mətn texnologiyanı *xatırladır*).
+- `technologies`: 749 resursda 44 açar söz qaydasından biri tapılıb (mətn texnologiyanı *xatırladır*).
 - MOOCCubeX prerequisite kənarları (insan etiketli konsept cütlərindən): 1,163
 - O*NET tələblər cədvəli: 93,636 sətir
 

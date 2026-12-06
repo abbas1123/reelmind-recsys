@@ -117,4 +117,4 @@ qrupları) `recsys/data/sources/taxonomy.py`-də açıq qaydalarla xəritələni
 ## Texnologiya aşkarlama
 
 44 açıq açar söz qaydası (`catalog.py → TECH_PATTERNS`) O*NET texnologiya adlarına (Python, SQL, MATLAB, Excel …)
-uyğunlaşdırır; həm ingilis, həm Çin mətnində işləyir. 822 resurs ən azı bir texnologiya ilə işarələnib.
+uyğunlaşdırır; həm ingilis, həm Çin mətnində işləyir. 749 resurs ən azı bir texnologiya ilə işarələnib. Çoxmənalı sözlər (spark, swift, excel, react) üçün kontekst tələb olunur: məsələn, "spark-ignition" və ya "excel at" texnologiya sayılmır.

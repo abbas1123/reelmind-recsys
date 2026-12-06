@@ -58,18 +58,21 @@ LIMITATIONS = {
 
 #: O*NET technology name -> keyword rule (case-insensitive, latin-letter boundaries so it also works in Chinese text).
 TECH_PATTERNS: dict[str, str] = {
-    "Python": r"python", "Oracle Java": r"java(?!\s*script)", "JavaScript": r"javascript|\bjs\b",
+    "Python": r"python", "Oracle Java": r"java(?!\s*script|nese)", "JavaScript": r"javascript|\bjs\b",
     "C++": r"c\+\+", "C#": r"c#", "C": r"(?<![a-z+#])c (?:programming|language)|c语言|c程序",
     "R": r"\br (?:programming|language)|\bin r\b|r语言", "The MathWorks MATLAB": r"matlab",
     "Structured query language SQL": r"\bsql\b", "MySQL": r"mysql", "PostgreSQL": r"postgres",
-    "NoSQL": r"nosql", "MongoDB": r"mongodb", "Linux": r"linux", "UNIX": r"\bunix\b", "Git": r"\bgit\b",
-    "GitHub": r"github", "Docker": r"docker", "Kubernetes": r"kubernetes", "Apache Hadoop": r"hadoop",
-    "Apache Spark": r"\bspark\b", "Amazon Web Services AWS software": r"\baws\b|amazon web services",
+    "NoSQL": r"nosql", "MongoDB": r"mongodb", "Linux": r"linux", "UNIX": r"\bunix\b", "Git": r"\bgit\b(?!\.io)",
+    # Ambiguous words (spark, swift, excel, Dockery, github.com links) need context to count as the technology.
+    "GitHub": r"github(?!\.com/)", "Docker": r"docker(?![a-z])", "Kubernetes": r"kubernetes",
+    "Apache Hadoop": r"hadoop",
+    "Apache Spark": r"apache spark|pyspark|spark ?(?:sql|streaming|mllib|rdd)|\bspark\b(?=\s*(?:and|with|,|、|等|\)))",
+    "Amazon Web Services AWS software": r"\baws\b|amazon web services",
     "Microsoft Azure software": r"\bazure\b", "Hypertext markup language HTML": r"\bhtml",
-    "Cascading style sheets CSS": r"\bcss\b", "PHP": r"\bphp\b", "Node.js": r"node\.?js", "React": r"\breact\b",
-    "Ruby": r"\bruby\b", "Go": r"\bgolang\b|\bgo programming", "Swift": r"\bswift\b(?! code)",
-    "Scala": r"\bscala\b", "Tableau": r"tableau", "Microsoft Power BI": r"power ?bi", "SAS": r"\bsas\b",
-    "IBM SPSS Statistics": r"spss", "StataCorp Stata": r"\bstata\b", "Microsoft Excel": r"\bexcel\b|电子表格",
+    "Cascading style sheets CSS": r"\bcss\b", "PHP": r"\bphp\b", "Node.js": r"node\.?js", "React": r"(?<!to )\breact\b(?!\s+(?:to|against)\b)",
+    "Ruby": r"\bruby\b", "Go": r"\bgolang\b|\bgo programming", "Swift": r"swift ?(?:programming|language|ui|编程)|\bswift\b(?=[^.]{0,40}\b(?:ios|xcode|objective-c)\b)",
+    "Scala": r"\bscala\b", "Tableau": r"tableau(?!x)", "Microsoft Power BI": r"power ?bi", "SAS": r"\bsas\b",
+    "IBM SPSS Statistics": r"spss", "StataCorp Stata": r"\bstata\b", "Microsoft Excel": r"\bexcel\b(?!\s+(?:at|in)\b)|电子表格",
     "Jupyter Notebook": r"jupyter", "Autodesk AutoCAD": r"autocad", "Dassault Systemes SolidWorks": r"solidworks",
     "Perl": r"\bperl\b", "Bash": r"\bbash\b", "Shell script": r"shell script",
 }
